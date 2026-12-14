@@ -85,10 +85,15 @@ echo 'PASS: cache, retry, widgets, menu refresh and exit'
     render_menu_items main >> narrow
     grep -q '192.0.2.1' narrow
     if grep -q '\[0\].*\[6\]' narrow; then exit 1; fi
+    for view in wide narrow; do
+        grep -A1 -F '[0]  Серверы Skynet' "$view" | grep -q 'Подключения по SSH'
+        grep -A1 -F '[6]  Очистка диска' "$view" | grep -q 'Анализ места'
+        grep -q 'журналов.' "$view"
+    done
     SKYNET_MODE=1
     ( show_main_menu ) > agent <<< $'?\n\nQ'
     grep -q 'Справка по командам' agent
     grep -q 'К флоту' agent
-    if grep -q 'Серверы Skynet' agent; then exit 1; fi
+    if grep -Eq 'Серверы Skynet|Подключения по SSH' agent; then exit 1; fi
 )
 echo 'PASS: layout, help, uppercase Q, monochrome and Skynet'

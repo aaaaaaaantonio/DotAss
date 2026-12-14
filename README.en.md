@@ -1,6 +1,6 @@
 # DotAss
 
-[Русский](README.md) · **English** · `v0.005`
+[Русский](README.md) · **English** · `v0.006`
 
 DotAss is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
 

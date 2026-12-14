@@ -135,7 +135,9 @@ _scan_and_build_menu_cache() {
 # Отрисовывает меню для указанного родителя.
 #
 _dotass_navigation() {
-    local id key label col=0 width=$(( (UI_WIDTH - 4) / 2 ))
+    local id key label col width limit line word part pad height
+    local -a words
+    local -A cells
     local -a entries=()
     for id in "$@"; do
         id=${id#*:*:}
@@ -144,23 +146,52 @@ _dotass_navigation() {
         [[ $key == 0 && ${SKYNET_MODE:-0} == 1 ]] && continue
         entries+=("$id")
     done
-    local rows=${#entries[@]} columns=1 i j pad
+    local rows=${#entries[@]} columns=1 i j
     if (( UI_WIDTH >= 68 )); then columns=2; rows=$(( (rows+1)/2 )); fi
+    width=$(( UI_WIDTH / columns ))
+    limit=$((width - 9))
     print_section_title "УПРАВЛЕНИЕ"
     for ((i=0; i<rows; i++)); do
+        cells=()
+        height=0
         for ((col=0; col<columns; col++)); do
             j=$((i + col * rows))
             (( j < ${#entries[@]} )) || break
             id=${entries[j]}
             key=${_MENU_ITEMS_KEY[$id]}
             label=${_MENU_ITEMS_TITLE[$id]}
-            printf '  %b[%s]%b  %s' "$C_CYAN$C_BOLD" "${key^^}" "$C_RESET" "$label"
+            printf '  %b[%s]%b  %b%s%b' "$C_CYAN$C_BOLD" "${key^^}" "$C_RESET" "$C_BOLD" "$label" "$C_RESET"
             if (( col == 0 && columns == 2 && i+rows < ${#entries[@]} )); then
                 pad=$((width - 7 - ${#label}))
                 printf '%*s' "$((pad > 0 ? pad : 1))" ''
             fi
+
+            # Wrap descriptions independently, keeping the next pair of keys aligned.
+            read -ra words <<< "${_MENU_ITEMS_DESC[$id]}"
+            line=0
+            part=""
+            for word in "${words[@]}"; do
+                if [[ -n $part ]] && (( ${#part} + 1 + ${#word} > limit )); then
+                    cells[$col,$line]=$part
+                    line=$((line+1))
+                    part=""
+                fi
+                part+="${part:+ }$word"
+            done
+            if [[ -n $part ]]; then
+                cells[$col,$line]=$part
+                if (( line >= height )); then height=$((line+1)); fi
+            fi
         done
         printf '\n'
+        for ((line=0; line<height; line++)); do
+            part=${cells[0,$line]:-}
+            printf '       %b%s' "$C_GRAY" "$part"
+            if [[ -n ${cells[1,$line]:-} ]]; then
+                printf '%*s%s' "$((width - ${#part}))" '' "${cells[1,$line]}"
+            fi
+            printf '%b\n' "$C_RESET"
+        done
     done
 }
 
