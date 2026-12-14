@@ -7,7 +7,7 @@
 
 # Reshala Tool 🚀
 
-![Reshala logo](https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/main/static/awesome/reshala-logo.webp)
+![Reshala logo](./static/awesome/reshala-logo.webp)
 
 <p align="center">
   <br>
@@ -124,31 +124,20 @@ I'm constantly working on the project. Here's what I plan to implement in the ne
 
 Once. Forever. Copy, paste, press Enter.
 
-### Stable branch (main):
+### Install DotAss or migrate from Reshala
+
+Run once as root. The reshala command stays available. A previous installation is backed up under /opt/.dotass.*/previous.
+
 ```bash
-wget -O install.sh https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/main/install.sh \
-  && bash install.sh \
-  && reshala
+curl -fsSL https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh -o install.sh && bash install.sh
 ```
 
-### Dev branch (dev) — **NOT for production**
-```bash
-wget -O install.sh https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/dev/install.sh \
-  && bash install.sh \
-  && reshala
-```
-
----
 
 ## 🚀 HOW TO RUN
 
 Just type in your console:
 ```bash
 sudo reshala
-```
-**If something goes wrong, remove traces of the failed installation:**
-```bash
-rm -f /usr/local/bin/reshala && rm -rf /opt/reshala && rm -f install.sh
 ```
 
 ---

@@ -405,13 +405,12 @@ REMOTE_SCRIPT
         }
 
         printf "   📡 Проверка агента... "
-        local remote_ver_cmd="grep 'readonly VERSION' $INSTALL_PATH 2>/dev/null | cut -d'\"' -f2"
+        local remote_ver_cmd='grep -Fxq "readonly PROJECT_NAME=\"DotAss\"" /opt/reshala/reshala.sh && grep "^readonly VERSION=" /opt/reshala/reshala.sh | cut -d\" -f2'
         local remote_ver; remote_ver=$(run_remote "$remote_ver_cmd" | tail -n1 | tr -d '\r')
 
         if [[ -z "$remote_ver" ]] || _skynet_is_local_newer "$VERSION" "$remote_ver"; then
-            warn "Требуется установка/обновление агента..."
-            # Экспортируем переменную, чтобы она была доступна для `bash /tmp/i.sh` даже внутри `sudo bash -c '...'`
-            local install_cmd="export RESHALA_NO_AUTOSTART=1; wget -qO /tmp/i.sh ${INSTALLER_URL_RAW} && bash /tmp/i.sh"
+            warn "Требуется установка/обновление агента DotAss..."
+            local install_cmd='f=$(mktemp) || exit 1; wget -qO "$f" '"$INSTALLER_URL_RAW"' && RESHALA_NO_AUTOSTART=1 bash "$f"; rc=$?; rm -f "$f"; exit "$rc"'
             if ! run_remote "$install_cmd"; then err "Не удалось развернуть агента."; wait_for_enter; return; fi
             ok "Агент развёрнут."
         else

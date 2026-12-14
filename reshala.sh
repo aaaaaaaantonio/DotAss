@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      ИНСТРУМЕНТ «РЕШАЛА» v3.135                        == #
+# ==      DotAss v0.001                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -26,7 +26,8 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 # что приводит к "chdir: error: getcwd: cannot access parent directories"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
-readonly VERSION="v3.135"
+readonly PROJECT_NAME="DotAss"
+readonly VERSION="v0.001"
 
 # ============================================================ #
 #              ПОДГОТОВКА И ЗАГРУЗКА КОМПОНЕНТОВ               #
@@ -131,7 +132,7 @@ show_support_page() {
     local DON_TRIBUT_URL="https://t.me/tribute/app?startapp=dxrn"
     
     local LINK_GROUP_URL="https://t.me/reshala_prod"
-    local LINK_SITE_URL="https://github.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga"
+    local LINK_SITE_URL="${REPO_URL}"
     # ========================================================
 
     clear
@@ -407,8 +408,8 @@ main() {
     fi
 
     if [[ "${1:-}" == "install" ]]; then
-        source "${SCRIPT_DIR}/modules/core/self_update.sh" && install_script
-        ensure_package "sudo"
+        bash "$SCRIPT_DIR/modules/core/deploy.sh" || exit 1
+        [[ ${RESHALA_NO_AUTOSTART:-0} == 1 ]] || exec "$INSTALL_PATH"
         exit 0
     fi
 

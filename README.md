@@ -7,7 +7,7 @@
 
 # Инструмент «Решала» 🚀
 
-![Лого Решалы](https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/main/static/awesome/reshala-logo.webp)
+![Лого Решалы](./static/awesome/reshala-logo.webp)
 
 <p align="center">
   <br>
@@ -197,52 +197,14 @@ Docker — мощный инструмент, но он любит пожира�
 
   <br>
   
-### Стабильная ветка (main)
+### Установка DotAss и переход с Решалы
+
+Запусти один раз от root. Команда reshala сохранится. [Перенос настроек и откат](docs/dotass-migration.md).
 
 ```bash
-wget -O install.sh https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/main/install.sh \
-  && bash install.sh \
-  && reshala
+curl -fsSL https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh -o install.sh && bash install.sh
 ```
 
-  <br>
-  
-### Ветка разработчика (dev) — тестовая версия
-
-⚠️ **НЕ ДЛЯ ПРОДАКШЕНА**:
-
-```bash
-wget -O install.sh https://raw.githubusercontent.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/dev/install.sh \
-  && bash install.sh \
-  && reshala
-```
-
-### Если не работает команда reshala выполни команды ниже
-
-```bash
-# 1. Убрать алиас из текущей сессии
-unalias reshala 2>/dev/null
-
-# 2. Убрать из .bashrc
-sed -i "/alias reshala=/d" /root/.bashrc
-
-# 3. Создать умный враппер вручную
-cat > /usr/local/bin/reshala << 'EOF'
-#!/bin/bash
-TARGET="/opt/reshala/reshala.sh"
-if [[ $EUID -eq 0 ]]; then
-    exec "$TARGET" "$@"
-elif command -v sudo >/dev/null 2>&1; then
-    exec sudo "$TARGET" "$@"
-else
-    exec "$TARGET" "$@"
-fi
-EOF
-chmod +x /usr/local/bin/reshala
-
-# 4. Запуск
-reshala
-```
 
 </details>
 
@@ -265,11 +227,6 @@ sudo reshala
 reshala
 ```
 
-**Если что-то пошло не так, удали следы неудачной установки:**
-
-```bash
-rm -f /usr/local/bin/reshala && rm -rf /opt/reshala && rm -f install.sh
-```
 
 </details>
 
@@ -319,7 +276,7 @@ rm -f /usr/local/bin/reshala && rm -rf /opt/reshala && rm -f install.sh
 <details>
   <summary><b>🌟 История успеха</b></summary>
   
-[![Star History Chart](https://api.star-history.com/svg?repos=DonMatteoVPN/Reshala-Remnawave-Bedolaga&type=Date)](https://star-history.com/#DonMatteoVPN/Reshala-Remnawave-Bedolaga&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=aaaaaaaantonio/DotAss&type=Date)](https://star-history.com/#aaaaaaaantonio/DotAss&Date)
 
 </details>
 
@@ -327,6 +284,6 @@ rm -f /usr/local/bin/reshala && rm -rf /opt/reshala && rm -f install.sh
 
 Респект всем, кто помогает делать этот инструмент лучше:
 
-<a href="https://github.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=DonMatteoVPN/Reshala-Remnawave-Bedolaga" />
+<a href="https://github.com/aaaaaaaantonio/DotAss/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=aaaaaaaantonio/DotAss" />
 </a>
