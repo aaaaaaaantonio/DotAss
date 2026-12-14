@@ -52,9 +52,6 @@ _skynet_add_server_wizard() {
     local s_ip; s_ip=$(ask_non_empty "IP адрес: ") || return; s_ip="${s_ip//|/}"
     local s_user; s_user=$(safe_read "Пользователь: " "$SKYNET_DEFAULT_USER"); s_user="${s_user//|/}"
     local s_port; s_port=$(safe_read "SSH порт: " "$SKYNET_DEFAULT_PORT"); s_port="${s_port//|/}"
-    local s_pass=""
-    s_pass=$(ask_password "Пароль SSH/sudo (Enter, если доступ по ключу): ")
-    s_pass="${s_pass//|/}"
 
     echo
     printf_info "Выбери SSH ключ для этого сервера:"
@@ -98,37 +95,28 @@ _skynet_add_server_wizard() {
     echo
     printf_info "🚀 Пробуем закинуть ключ на сервер..."
     if _deploy_key_to_host "$s_ip" "$s_port" "$s_user" "$final_key"; then
-        echo "$s_name|$s_user|$s_ip|$s_port|$final_key|$s_pass" >> "$FLEET_DATABASE_FILE"
+        echo "$s_name|$s_user|$s_ip|$s_port|$final_key|" >> "$FLEET_DATABASE_FILE"
         printf_ok "Сервер '${s_name}' добавлен в флот."
         
         # Проверяем соединение и предлагаем усилить безопасность
-        if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "echo OK" &>/dev/null; then
+        if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "echo OK" &>/dev/null; then
             printf_ok "Тестовое подключение по ключу прошло успешно."
             # Проверяем, уже ли выключен вход по паролю — не задаём лишний вопрос
             local _pw_auth
             _pw_auth=$(ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
-                -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" \
+                -o StrictHostKeyChecking=yes -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" \
                 "sshd -T 2>/dev/null | grep -i '^passwordauthentication'" 2>/dev/null | awk '{print tolower($2)}')
             if [[ "$_pw_auth" == "no" ]]; then
                 printf_ok "Вход по паролю уже отключён на сервере ✓"
             elif ask_yes_no "Вырубаем вход по паролю и оставляем только ключи? (y/n)"; then
                 local harden_cmd="sed -i.bak -E 's/^#?PasswordAuthentication\s+.*/PasswordAuthentication no/' /etc/ssh/sshd_config && (systemctl reload sshd 2>/dev/null || systemctl reload ssh 2>/dev/null || service sshd restart 2>/dev/null || service ssh restart 2>/dev/null)"
                 if [[ "$s_user" == "root" ]]; then
-                    ssh -t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "$harden_cmd"
-                    stty sane
-                elif [[ -n "$s_pass" ]]; then
-                    ssh -t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "echo '$s_pass' | sudo -S -p '' bash -c '$harden_cmd'"
+                    ssh -t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "$harden_cmd"
                     stty sane
                 else
-                    # Пробуем NOPASSWD sudo
-                    if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
-                           -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" \
-                           "sudo -n true" 2>/dev/null; then
-                        ssh -t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "sudo -n bash -c '$harden_cmd'"
-                        stty sane
-                    else
-                        printf_warning "Пароль sudo не указан — пропускаю."
-                    fi
+                    local quoted; printf -v quoted "%q" "$harden_cmd"
+                    ssh -t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$final_key" -p "$s_port" "${s_user}@${s_ip}" "sudo bash -c $quoted"
+                    stty sane
                 fi
             fi
         fi
@@ -169,13 +157,14 @@ _skynet_toggle_autoscan() { local a; a=$(get_config_var "SKYNET_AUTO_SSH_SCAN" "
 #                ГЛАВНОЕ МЕНЮ УПРАВЛЕНИЯ ФЛОТОМ                #
 # ============================================================ #
 show_fleet_menu() {
-    touch "$FLEET_DATABASE_FILE"; enable_graceful_ctrlc
+    enable_graceful_ctrlc
     
     local tmp_dir; tmp_dir=$(mktemp -d)
     local pids=() # Массив для хранения PID-ов фоновых процессов
 
     while true; do
         clear
+        _secure_fleet || { err "База Skynet закрыта."; return 1; }
         _sanitize_fleet_database
         local auto_scan; auto_scan=$(get_config_var "SKYNET_AUTO_SSH_SCAN" "on")
         mapfile -t raw_lines < <(grep . "$FLEET_DATABASE_FILE")
@@ -186,10 +175,8 @@ show_fleet_menu() {
                 if [[ ! -f "$tmp_dir/$i" ]]; then
                     echo "..." > "$tmp_dir/$i"
                     IFS='|' read -r _ user ip port key _ <<< "$line"
-                    # Лечим ключ хоста перед проверкой
-                    _skynet_heal_host_key "$ip" "$port"
                     # Запускаем в фоне и сохраняем PID
-                    ( timeout 3 ssh -n -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no -i "$key" -p "$port" "$user@$ip" exit &>/dev/null && echo "ON" > "$tmp_dir/$i" || echo "OFF" > "$tmp_dir/$i" ) &
+                    ( timeout 3 ssh -n -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=yes -i "$key" -p "$port" "$user@$ip" exit &>/dev/null && echo "ON" > "$tmp_dir/$i" || echo "OFF" > "$tmp_dir/$i" ) &
                     pids+=($!)
                 fi
                 ((i++))
@@ -253,18 +240,18 @@ _show_server_management_menu() {
     local s_name s_user s_ip s_port s_key s_pass; IFS='|' read -r s_name s_user s_ip s_port s_key s_pass <<< "$server_data"
     
     _sm_connect() {
+        local s_pass=""
         clear
         printf_info "🚀 SKYNET UPLINK: Подключаюсь к ${s_name}..."
 
         # Проверяем, работает ли вход по ключу.
-        if ! ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" exit; then
+        if ! ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" exit; then
             printf_warning "Не удалось войти по ключу. Возможно, сервер был переустановлен."
             if ask_yes_no "Хочешь закинуть ключ на сервер сейчас (потребуется пароль)?"; then
-                # Лечим fingerprint только когда реально нужно (перед повторной попыткой)
-                _skynet_heal_host_key "$s_ip" "$s_port"
+                warn "Сверь отпечаток с владельцем сервера перед подтверждением."
                 # ВАЖНО: убираем IdentitiesOnly=yes — он блокирует аутентификацию паролем!
                 # ssh-copy-id должен войти паролем, чтобы скопировать ключ.
-                if ! ssh-copy-id -f -o StrictHostKeyChecking=no -i "${s_key}.pub" -p "$s_port" "${s_user}@${s_ip}"; then
+                if ! ssh-copy-id -f -o StrictHostKeyChecking=ask -i "${s_key}.pub" -p "$s_port" "${s_user}@${s_ip}"; then
                     err "Не удалось установить ключ. Проверь пароль или доступность SSH."
                     wait_for_enter
                     return
@@ -272,7 +259,7 @@ _show_server_management_menu() {
                 ok "Ключ успешно установлен!"
                 # Проверяем, что ключ теперь реально работает
                 printf "   🔑 Проверяю доступ по ключу... "
-                if ! ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" exit; then
+                if ! ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" exit; then
                     err "Ключ установлен, но вход по нему всё равно не работает. Возможно, на сервере запрещён вход по паролю (PasswordAuthentication no)."
                     wait_for_enter
                     return
@@ -287,7 +274,7 @@ _show_server_management_menu() {
             # Сначала проверяем, нужен ли sudo-пароль вообще (NOPASSWD?)
             printf "   🔑 Проверяю права sudo... "
             if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5 \
-                   -o StrictHostKeyChecking=no -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" \
+                   -o StrictHostKeyChecking=yes -i "$s_key" -p "$s_port" "${s_user}@${s_ip}" \
                    "sudo -n true" 2>/dev/null; then
                 printf "${C_GREEN}NOPASSWD ✓${C_RESET}\n"
                 info "Sudo без пароля обнаружен — пароль не нужен."
@@ -295,23 +282,20 @@ _show_server_management_menu() {
             else
                 printf "${C_YELLOW}требуется пароль${C_RESET}\n"
                 s_pass=$(ask_password "Введи пароль sudo для '$s_user': ")
-                if [[ -n "$s_pass" ]] && ask_yes_no "Сохранить пароль в базу?" "n"; then
-                    server_data="$s_name|$s_user|$s_ip|$s_port|$s_key|$s_pass"
-                    _update_fleet_record "$server_idx" "$server_data"
-                    ok "Пароль сохранён."
-                fi
+                [[ -n "$s_pass" ]] || return 1
             fi
         fi
 
         run_remote() {
-            local cmd_to_run="$1"
-            if [[ "$s_user" == "root" ]]; then
-                ssh -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$s_key" -p "$s_port" "$s_user@$s_ip" "$cmd_to_run"
+            local cmd_to_run="$1" quoted
+            local -a opts=(-F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5 -i "$s_key" -p "$s_port")
+            printf -v quoted "%q" "$cmd_to_run"
+            if [[ "$s_user" == root ]]; then
+                ssh -n "${opts[@]}" "$s_user@$s_ip" "$cmd_to_run"
             elif [[ -n "$s_pass" ]]; then
-                ssh -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$s_key" -p "$s_port" "$s_user@$s_ip" "echo '$s_pass' | sudo -S -p '' bash -c '$cmd_to_run'"
+                printf '%s\n' "$s_pass" | ssh -T "${opts[@]}" "$s_user@$s_ip" "sudo -S -p '' bash -c $quoted"
             else
-                # NOPASSWD sudo
-                ssh -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o ConnectTimeout=5 -i "$s_key" -p "$s_port" "$s_user@$s_ip" "sudo -n bash -c '$cmd_to_run'"
+                ssh -n "${opts[@]}" "$s_user@$s_ip" "sudo -n bash -c $quoted"
             fi
         }
 
@@ -333,7 +317,7 @@ _show_server_management_menu() {
             [[ -z "$gwl_b64" && -z "$ext_b64" ]] && return 0
 
             # Создаём временный скрипт с встроенными base64-данными
-            local tmp_ctx; tmp_ctx=$(mktemp /tmp/reshala_ctx_XXXXXX.sh)
+            local tmp_ctx; tmp_ctx=$(mktemp /tmp/reshala_ctx_XXXXXX.sh) || return 1
             {
                 echo '#!/bin/bash'
                 # base64 содержит только [A-Za-z0-9+/=] — безопасно вставлять в кавычки
@@ -393,15 +377,15 @@ fi
 REMOTE_SCRIPT
             } > "$tmp_ctx"
 
-            # SCP скрипта на удалённый, выполняем, чистим
-            if scp -q -P "$s_port" -F /dev/null -o IdentitiesOnly=yes -i "$s_key" \
-               -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
-               "$tmp_ctx" "${s_user}@${s_ip}:/tmp/reshala_ctx.sh" 2>/dev/null; then
-                
-                # Используем run_remote, чтобы корректно обработать NOPASSWD sudo
-                run_remote "bash /tmp/reshala_ctx.sh; rm -f /tmp/reshala_ctx.sh" >/dev/null 2>&1
+            local remote_ctx rc=1
+            if remote_ctx=$(_skynet_tempfile "$s_key" "$s_port" "$s_user@$s_ip") &&
+               scp -q -P "$s_port" -F /dev/null -o IdentitiesOnly=yes -i "$s_key" \
+                   -o StrictHostKeyChecking=yes -o ConnectTimeout=5 \
+                   "$tmp_ctx" "${s_user}@${s_ip}:$remote_ctx"; then
+                run_remote "bash $remote_ctx; rc=\$?; rm -f $remote_ctx; exit \$rc" && rc=0
             fi
             rm -f "$tmp_ctx"
+            return "$rc"
         }
 
         printf "   📡 Проверка агента... "
@@ -426,21 +410,15 @@ REMOTE_SCRIPT
         fi
 
         printf_info "Вхожу в удалённый терминал..."
-        local ssh_opts=(-t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -i "$s_key" -p "$s_port")
+        local ssh_opts=(-t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$s_key" -p "$s_port")
         local remote_target="${s_user}@${s_ip}"
         # Исполняем команду через 'bash -l -c' и по абсолютному пути, чтобы гарантировать корректный $PATH
         local remote_exec_command="bash -l -c 'SKYNET_MODE=1 /opt/reshala/reshala.sh'"
 
         if [[ "$s_user" == "root" ]]; then
             ssh "${ssh_opts[@]}" "$remote_target" "$remote_exec_command"
-        elif [[ -n "$s_pass" ]]; then
-            # Важно: перенаправляем stdin обратно на терминал (< /dev/tty), 
-            # иначе интерактивное меню DotAss попытается читать из трубы (pipe) от команды echo '$s_pass'
-            local sudo_wrapper_command="echo '$s_pass' | sudo -S -p '' bash -c \"${remote_exec_command} < /dev/tty\""
-            ssh "${ssh_opts[@]}" "$remote_target" "$sudo_wrapper_command"
         else
-            # NOPASSWD sudo (проверено выше через sudo -n true)
-            ssh "${ssh_opts[@]}" "$remote_target" "sudo -n ${remote_exec_command}"
+            ssh "${ssh_opts[@]}" "$remote_target" "sudo $remote_exec_command"
         fi
         
         stty sane
@@ -448,8 +426,8 @@ REMOTE_SCRIPT
     }
     _sm_security() { _show_server_security_menu "$server_idx" "$server_data"; }
     _sm_edit() {
-        info "Редактирование: ${s_name}"; local n; n=$(safe_read "Имя" "$s_name")||return; n="${n//|/}"; local u; u=$(safe_read "Пользователь" "$s_user")||return; u="${u//|/}"; local i; i=$(safe_read "IP" "$s_ip")||return; i="${i//|/}"; local p; p=$(safe_read "Порт" "$s_port")||return; p="${p//|/}"; local k; k=$(safe_read "Ключ" "$s_key")||return; k="${k//|/}"; local pw; pw=$(ask_password "Пароль SSH/sudo (Enter, чтобы оставить):"); if [[ -z "$pw" ]]; then pw=$s_pass; else pw="${pw//|/}"; fi
-        server_data="${n}|${u}|${i}|${p}|${k}|${pw}"; _update_fleet_record "$server_idx" "$server_data"; s_name=$n; s_user=$u; s_ip=$i; s_port=$p; s_key=$k; s_pass=$pw; ok "Запись обновлена."; wait_for_enter
+        info "Редактирование: ${s_name}"; local n; n=$(safe_read "Имя" "$s_name")||return; n="${n//|/}"; local u; u=$(safe_read "Пользователь" "$s_user")||return; u="${u//|/}"; local i; i=$(safe_read "IP" "$s_ip")||return; i="${i//|/}"; local p; p=$(safe_read "Порт" "$s_port")||return; p="${p//|/}"; local k; k=$(safe_read "Ключ" "$s_key")||return; k="${k//|/}"
+        server_data="${n}|${u}|${i}|${p}|${k}|"; _update_fleet_record "$server_idx" "$server_data"; s_name=$n; s_user=$u; s_ip=$i; s_port=$p; s_key=$k; s_pass=""; ok "Запись обновлена."; wait_for_enter
     }
     _sm_delete() { 
         if ask_yes_no "Удалить сервер '${s_name}'?" "n"; then 
@@ -529,7 +507,7 @@ _show_server_security_menu() {
         if _skynet_run_plugin_on_server_with_env "plugins/skynet_commands/security/02_change_ssh_port.sh" "$env" "$s_name" "$s_user" "$s_ip" "$s_port" "$s_key" "$s_pass"; then
             ok "Порт успешно изменен на стороне сервера. Обновляю базу Skynet..."
             s_port=$new_port
-            local new_server_data="${s_name}|${s_user}|${s_ip}|${s_port}|${s_key}|${s_pass}"
+            local new_server_data="${s_name}|${s_user}|${s_ip}|${s_port}|${s_key}|"
             _update_fleet_record "$server_idx" "$new_server_data"
             ok "База данных обновлена. Новый порт: $s_port"
         else

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.002                                     == #
+# ==      DotAss v0.003                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -27,7 +27,7 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.002"
+readonly VERSION="v0.003"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -218,7 +218,7 @@ show_main_menu() {
 
                             echo ""
                             echo -e "  ${C_CYAN}╔${_leq}╗${C_RESET}"
-                            _bbox "${C_YELLOW}${C_BOLD}" "⚡  ЧТО НОВОГО В ОБНОВЛЕНИИ ${LATEST_VERSION}"
+                            _bbox "${C_YELLOW}${C_BOLD}" "⚡  ИСТОЧНИК ОБНОВЛЕНИЯ ${LATEST_VERSION}"
                             echo -e "  ${C_CYAN}╠${_ldsh}╣${C_RESET}"
                             _bbox "" ""
 
@@ -293,13 +293,16 @@ show_main_menu() {
 #                       ТОЧКА ВХОДА                            #
 # ============================================================ #
 main() {
-    init_logger
 
     if [[ $EUID -ne 0 ]]; then
         printf_error "Этот скрипт должен быть запущен от имени root или через sudo."
         exit 1
     fi
 
+    init_logger || { echo "Не удалось защитить журнал DotAss." >&2; exit 1; }
+    if [[ -e "$FLEET_DATABASE_FILE" || -L "$FLEET_DATABASE_FILE" ]]; then
+        _private_file "$FLEET_DATABASE_FILE" || { echo "Проверь владельца и тип файла базы Skynet." >&2; exit 1; }
+    fi
     if [[ "${1:-}" == "install" ]]; then
         bash "$SCRIPT_DIR/modules/core/deploy.sh" || exit 1
         [[ ${DOTASS_NO_AUTOSTART:-${RESHALA_NO_AUTOSTART:-0}} == 1 ]] || exec "$INSTALL_PATH"

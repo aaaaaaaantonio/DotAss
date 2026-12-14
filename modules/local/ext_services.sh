@@ -98,22 +98,22 @@ _ext_delete_by_index() {
 
 _ext_seed_defaults() {
     _ext_save_entry "🌐 Проверка IP на блокировки (Check.Place)" \
-        "bash <(curl -Ls IP.Check.Place) -l en"
+        "review-script https://IP.Check.Place -l en"
 
     _ext_save_entry "📸 Проверка блокировки аудио в Instagram" \
-        "bash <(curl -L -s https://bench.openode.xyz/checker_inst.sh)"
+        "review-script https://bench.openode.xyz/checker_inst.sh"
 
     _ext_save_entry "⚡ YABS (Диск + Сеть + GeekBench)" \
-        "curl -sL yabs.sh | bash -s -- -4"
+        "review-script https://yabs.sh -4"
 
     _ext_save_entry "🗺️  IP Region — регион по IP (v1)" \
-        "bash <(wget -qO - https://github.com/vernette/ipregion/raw/master/ipregion.sh)"
+        "review-script https://github.com/vernette/ipregion/raw/master/ipregion.sh"
 
     _ext_save_entry "🗺️  IP Region — регион по IP (v2 улучшенный)" \
-        "bash <(wget -qO- https://ipregion.xyz)"
+        "review-script https://ipregion.xyz"
 
     _ext_save_entry "🔒 CensorCheck — проверка блокировки по DPI (RU)" \
-        "bash <(wget -qO- https://github.com/vernette/censorcheck/raw/master/censorcheck.sh) --mode dpi"
+        "review-script https://github.com/vernette/censorcheck/raw/master/censorcheck.sh --mode dpi"
 
     _ext_save_entry "🖥️  SysBench — нагрузочный тест CPU (1 поток)" \
         "sysbench cpu run --threads=1"
@@ -138,51 +138,22 @@ _ext_run_script() {
     printf_warning "Скрипт запускается от имени root. Убедись, что доверяешь источнику."
     echo ""
 
-    if ! ask_yes_no "Запустить? (y/n): " "y"; then
-        return
-    fi
-
-    # Проверяем наличие бинаря перед запуском
-    # Извлекаем первое слово команды (без bash/sh-обёрток — те работают всегда)
-    local _bin; _bin=$(echo "$cmd" | awk '{print $1}')
-    if [[ "$_bin" != "bash" && "$_bin" != "sh" && "$_bin" != "wget" && \
-          "$_bin" != "curl" && "$_bin" != "python3" && "$_bin" != "python" ]]; then
-        if ! command -v "$_bin" &>/dev/null; then
-            echo ""
-            printf_error "Команда '${_bin}' не найдена на сервере."
-            echo ""
-            
-            local pkg_name="$_bin"
-            # Для специфичных бинарников, имена пакетов которых отличаются, можно добавить алиасы
-            case "$_bin" in
-                # Здесь можно сопоставить бинарник и пакет, если они отличаются
-                *) pkg_name="$_bin" ;;
-            esac
-
-            printf_info "⚙️  Пробую автоматически установить '${pkg_name}'..."
-            
-            if DEBIAN_FRONTEND=noninteractive apt-get update >/dev/null 2>&1 && \
-               DEBIAN_FRONTEND=noninteractive apt-get install -y "$pkg_name" >/dev/null 2>&1; then
-                printf_ok "Пакет '${pkg_name}' успешно установлен! Продолжаю запуск..."
-                sleep 1
-                # Сбрасываем кэш путей, чтобы bash увидел новую команду
-                hash -r 2>/dev/null || true
-            else
-                echo ""
-                printf_error "Не удалось установить пакет автоматически."
-                printf_info "Для ручной установки выполни: ${C_CYAN}apt install ${pkg_name}${C_RESET}"
-                echo ""
-                wait_for_enter
-                return 1
-            fi
-        fi
-    fi
-
-    echo ""
+    # Match both the old database and freshly seeded entries.
+    case "$cmd" in
+        "bash <(curl -Ls IP.Check.Place) -l en"|"review-script https://IP.Check.Place -l en") _dotass_review_script "https://IP.Check.Place" -l en; return ;;
+        "bash <(curl -L -s https://bench.openode.xyz/checker_inst.sh)"|"review-script https://bench.openode.xyz/checker_inst.sh") _dotass_review_script "https://bench.openode.xyz/checker_inst.sh"; return ;;
+        "curl -sL yabs.sh | bash -s -- -4"|"review-script https://yabs.sh -4") _dotass_review_script "https://yabs.sh" -4; return ;;
+        "bash <(wget -qO - https://github.com/vernette/ipregion/raw/master/ipregion.sh)"|"review-script https://github.com/vernette/ipregion/raw/master/ipregion.sh") _dotass_review_script "https://github.com/vernette/ipregion/raw/master/ipregion.sh"; return ;;
+        "bash <(wget -qO- https://ipregion.xyz)"|"review-script https://ipregion.xyz") _dotass_review_script "https://ipregion.xyz"; return ;;
+        "bash <(wget -qO- https://github.com/vernette/censorcheck/raw/master/censorcheck.sh) --mode dpi"|"review-script https://github.com/vernette/censorcheck/raw/master/censorcheck.sh --mode dpi") _dotass_review_script "https://github.com/vernette/censorcheck/raw/master/censorcheck.sh" --mode dpi; return ;;
+    esac
+    ask_yes_no "Выполнить пользовательскую команду от root?" n || return
     print_separator "=" 60
-    eval "$cmd"
+    if [[ "$cmd" == "sysbench cpu run --threads=1" ]] && ! command -v sysbench >/dev/null; then
+        ensure_package sysbench || return 1
+    fi
+    bash -c "$cmd"
     print_separator "=" 60
-    echo ""
     wait_for_enter
 }
 

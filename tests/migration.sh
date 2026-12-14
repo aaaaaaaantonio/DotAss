@@ -14,9 +14,11 @@ fi
 cd "$root"
 sed -i -e 's/\$EUID == 0/1 == 1/' -e "s|/opt|$root/opt|g;s|/usr/local/bin|$root/bin|g" src/{install.sh,modules/core/deploy.sh}
 export RESHALA_NO_AUTOSTART=1
+export test_sha=1234567890123456789012345678901234567890
 curl() {
-    [[ "$*" == *"https://github.com/aaaaaaaantonio/DotAss/archive/refs/heads/main.tar.gz"* ]] || return 1
-    tar czf "${!#}" src
+    if [[ "${!#}" == https://api.github.com/* ]]; then echo "$test_sha"; return; fi
+    [[ "$*" == *"https://github.com/aaaaaaaantonio/DotAss/archive/$test_sha.tar.gz"* ]] || return 1
+    tar --transform="s,^src,DotAss-$test_sha," -czf "${!#}" src
 }
 export -f curl
 echo unrelated > bin/dotass
@@ -29,7 +31,7 @@ conf=$app/config/reshala.conf
 test -x bin/dotass
 test -x "$app/reshala.sh"
 test ! -e bin/reshala
-test "$(bin/dotass --version)" = "DotAss v0.002"
+test "$(bin/dotass --version)" = "DotAss v0.003"
 ln -s "$root/$app/reshala.sh" bin/reshala
 if [[ -f legacy.conf ]]; then
     rm bin/dotass
@@ -44,7 +46,7 @@ echo marker > "$app/custom"
 bash src/install.sh
 grep -Fxq 'readonly REPO_OWNER="aaaaaaaantonio"' "$conf"
 grep -Fxq 'readonly REPO_NAME="DotAss"' "$conf"
-test "$(bin/reshala --version)" = "DotAss v0.002"
+test "$(bin/reshala --version)" = "DotAss v0.003"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 grep -Fxq 'DEBUG_MODE="on"' "$conf"
 grep -Fxq 'TG_CHAT_ID=""' "$conf"
@@ -55,17 +57,20 @@ version=$(grep '^readonly VERSION=' src/reshala.sh | cut -d'"' -f2)
 probe=$(sed -n "s/.*local remote_ver_cmd='\(.*\)'/\1/p" src/modules/skynet/menu.sh)
 test "$(bash -c "${probe//\/opt/$root\/opt}")" = "$version"
 bash src/install.sh "$version"
-test "$(bin/reshala --version)" = "DotAss v0.002"
+test "$(bin/reshala --version)" = "DotAss v0.003"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 echo unchanged > "$app/custom"
+if bash src/install.sh "$version" deadbeef; then exit 1; fi
+if bash src/install.sh "$version" 0000000000000000000000000000000000000000; then exit 1; fi
+test -f "$app/custom"
 if bash src/install.sh v0; then exit 1; fi
 test -f "$app/custom"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.004"/' src/reshala.sh
+bash src/install.sh v0.004
 sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.003"/' src/reshala.sh
-bash src/install.sh v0.003
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.002"/' src/reshala.sh
 if bash src/install.sh; then exit 1; fi
-grep -Fxq 'readonly VERSION="v0.003"' "$app/reshala.sh"
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.003"/' src/reshala.sh
+grep -Fxq 'readonly VERSION="v0.004"' "$app/reshala.sh"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.004"/' src/reshala.sh
 echo unchanged > "$app/custom"
 # Fail the last rename and check rollback.
 mv() {
@@ -83,21 +88,22 @@ test "$(stat -c %a "$conf")" = 600
     source "$conf"
     [[ $INSTALLER_URL_RAW == https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh ]]
     source "$app/modules/core/self_update.sh"
-    VERSION=v0.002
-    remote=v0.003
-    version=v0.003
+    VERSION=v0.003
+    remote=v0.004
+    version=v0.004
     curl() {
         case "${!#}" in
             https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/reshala.sh\?cb=*) sed "s/$version/$remote/g" "$app/reshala.sh" ;;
-            https://api.github.com/repos/aaaaaaaantonio/DotAss/commits/main) echo '{}' ;;
+            https://api.github.com/repos/aaaaaaaantonio/DotAss/commits/main) echo "$test_sha" ;;
+            https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/"$test_sha"/reshala.sh) cat "$app/reshala.sh" ;;
             *) return 1 ;;
         esac
     }
     debug_log() { :; }
     log() { :; }
-    jq() { cat; }
+
     _self_update_is_remote_newer v0.009 v0.010
     check_for_updates
-    [[ $UPDATE_AVAILABLE == 1 && $LATEST_VERSION == "$remote" && $LATEST_COMMIT_MESSAGE == '{}' ]]
+    [[ $UPDATE_AVAILABLE == 1 && $LATEST_VERSION == "$remote" && $LATEST_SHA == "$test_sha" ]]
 )
 echo 'PASS: fresh, migration, agent probe, update, mismatch, rollback'

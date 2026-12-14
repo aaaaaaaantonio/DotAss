@@ -149,11 +149,18 @@ warn() { printf_warning "$@"; }
 err()  { printf_error "$@"; }
 
 # --- Логирование ---
-init_logger() {
-    if ! [ -f "$LOGFILE" ]; then
-        touch "$LOGFILE" &>/dev/null || true
-        chmod 666 "$LOGFILE" &>/dev/null || true
+_private_file() {
+    local path="$1"
+    [[ ! -L "$path" ]] || return 1
+    if [[ ! -e "$path" ]]; then
+        (umask 077; set -C; : > "$path") || return 1
     fi
+    [[ -f "$path" && -O "$path" && $(stat -c %h -- "$path") == 1 ]] || return 1
+    chmod 600 -- "$path"
+}
+
+init_logger() {
+    _private_file "$LOGFILE"
 }
 
 log() {
@@ -540,7 +547,7 @@ view_logs_realtime() {
     local log_name="$2"
     if [ ! -f "$log_path" ]; then
         run_cmd touch "$log_path"
-        run_cmd chmod 666 "$log_path"
+        run_cmd chmod 600 "$log_path"
     fi
     echo "[*] Смотрю журнал '$log_name'... (CTRL+C, чтобы свалить)"
     enable_graceful_ctrlc
@@ -563,3 +570,19 @@ view_docker_logs() {
     disable_graceful_ctrlc
     return 0
 }
+
+_dotass_review_script() (
+    local url="$1" tmp
+    shift
+    [[ "$url" == https://* ]] || return 1
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$tmp"' EXIT
+    curl -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 90 \
+        -o "$tmp/script" "$url" || { err "Не удалось загрузить $url"; return 1; }
+    [[ -s "$tmp/script" ]] || return 1
+    printf 'Источник: %s\nSHA-256: ' "$url"
+    sha256sum "$tmp/script" || return 1
+    warn "Сторонний код. Сверь хеш с доверенным источником. Файл доступен для просмотра до ответа."
+    ask_yes_no "Выполнить этот файл с правами root?" n || return 0
+    bash "$tmp/script" "$@"
+)

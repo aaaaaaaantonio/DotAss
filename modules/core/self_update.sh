@@ -52,9 +52,10 @@ _self_update_is_remote_newer() {
 }
 
 check_for_updates() {
+    UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_COMMIT_MESSAGE=""; LATEST_SHA=""
     local remote_version_url="${SCRIPT_URL_RAW}?cb=$(date +%s)"
     local remote_ver
-    remote_ver=$(curl -s -L --connect-timeout 8 --max-time 12 "$remote_version_url" 2>/dev/null \
+    remote_ver=$(curl -fsSL --proto "=https" --connect-timeout 8 --max-time 12 "$remote_version_url" 2>/dev/null \
         | awk -F'"' '/^readonly PROJECT_NAME=/ { project=$2 }
                      /^readonly VERSION=/ { version=$2 }
                      END { if (project=="DotAss") print version }') || remote_ver=""
@@ -68,27 +69,28 @@ check_for_updates() {
     debug_log "check_for_updates: local=${VERSION} remote=${remote_ver}"
 
     if _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
-        UPDATE_AVAILABLE=1; LATEST_VERSION="$remote_ver"
-        log "[ОБНОВЛЕНИЕ] Доступно: ${VERSION} -> ${remote_ver}"
-        
-        # Получаем текст последнего коммита (что нового)
-        local commit_api_url="https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/commits/${REPO_BRANCH}"
-        local commit_msg
-        commit_msg=$(curl -s -L --connect-timeout 8 --max-time 12 "$commit_api_url" 2>/dev/null \
-            | jq -r 'if type=="array" then .[0].commit.message else .commit.message end' 2>/dev/null)
-        
-        if [[ -n "$commit_msg" && "$commit_msg" != "null" ]]; then
-            LATEST_COMMIT_MESSAGE="$commit_msg"
-        else
-            LATEST_COMMIT_MESSAGE=""
-        fi
+        local api="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits/$REPO_BRANCH"
+        local sha
+        sha=$(curl -fsS --proto '=https' --connect-timeout 8 --max-time 15 \
+            -H 'Accept: application/vnd.github.sha' "$api") || return 0
+        [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || return 0
+        local pinned="https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/reshala.sh"
+        local entry
+        entry=$(curl -fsS --proto '=https' --connect-timeout 8 --max-time 15 "$pinned") || return 0
+        grep -Fxq 'readonly PROJECT_NAME="DotAss"' <<< "$entry" || return 0
+        grep -Fxq "readonly VERSION=\"$remote_ver\"" <<< "$entry" || return 0
+        LATEST_SHA=$sha
+        LATEST_VERSION=$remote_ver
+        LATEST_COMMIT_MESSAGE="DotAss $remote_ver · $sha"
+        UPDATE_AVAILABLE=1
+        log "[ОБНОВЛЕНИЕ] Доступно: $VERSION -> $remote_ver ($sha)"
     else
         UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_COMMIT_MESSAGE=""
     fi
 }
 
 run_update() {
-    if RESHALA_NO_AUTOSTART=1 bash "$SCRIPT_DIR/install.sh" "${LATEST_VERSION:?}"; then
+    if RESHALA_NO_AUTOSTART=1 bash "$SCRIPT_DIR/install.sh" "${LATEST_VERSION:?}" "${LATEST_SHA:?}"; then
         log "Скрипт успешно обновлён до версии ${LATEST_VERSION}."
         ok "Обновление завершено. Теперь у тебя версия ${LATEST_VERSION}."
         info "Перезапускаю DotAss, чтобы все модули подхватили новую версию..."

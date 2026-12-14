@@ -42,25 +42,14 @@ _generate_unique_key() {
     echo "$key_path"
 }
 
-# Лечит ошибку "Host key verification failed", если сервер был переустановлен
-_skynet_heal_host_key() {
-    local ip="$1" 
-    local port="$2"
-    # Подавляем вывод, т.к. ошибка, если ключа нет, - это нормально
-    ssh-keygen -R "$ip" >/dev/null 2>&1
-    ssh-keygen -R "[$ip]:$port" >/dev/null 2>&1
-}
-
-# Закидывает ключ на удалённый сервер, с лечением доступа
+# Проверку отпечатка выполняет OpenSSH.
 _deploy_key_to_host() {
     local ip="$1" port="$2" user="$3" key_path="$4"
 
-    # Лечим ошибку "Host key verification failed", если сервер был переустановлен
-    _skynet_heal_host_key "$ip" "$port"
 
     printf "   👉 %s@%s:%s... " "$user" "$ip" "$port"
     # Сначала пробуем тихо войти по ключу, вдруг доступ уже есть
-    if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no -i "$key_path" -p "$port" "${user}@${ip}" exit; then
+    if ssh -q -F /dev/null -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=yes -i "$key_path" -p "$port" "${user}@${ip}" exit; then
         ok "ДОСТУП ЕСТЬ!"
         return 0
     fi
@@ -68,7 +57,7 @@ _deploy_key_to_host() {
     printf "\n"; warn "🔓 Вводи пароль (один раз), чтобы закинуть ключ..."
     # ВАЖНО: без IdentitiesOnly=yes — он блокирует аутентификацию паролем,
     # а ssh-copy-id должен войти паролем, чтобы скопировать ключ
-    if ssh-copy-id -f -o StrictHostKeyChecking=no -i "${key_path}.pub" -p "$port" "${user}@${ip}"; then
+    if ssh-copy-id -f -o StrictHostKeyChecking=ask -i "${key_path}.pub" -p "$port" "${user}@${ip}"; then
         ok "Ключ установлен!"
         return 0
     else

@@ -320,13 +320,13 @@ _run_speedtest() {
                 ;;
             2)
                 # Внешние bench-скрипты сами показывают паузу в конце — не дублируем wait_for_enter
-                clear; menu_header "🌍 Запуск Bench.sh"; echo "Загрузка скрипта..."; wget -qO- bench.sh | bash ;;
+                clear; menu_header "🌍 Запуск Bench.sh"; _dotass_review_script "https://bench.sh" ;;
             3)
-                clear; menu_header "🌍 Запуск speed.tlab.pw"; echo "Загрузка скрипта..."; wget -qO- speed.tlab.pw | bash ;;
+                clear; menu_header "🌍 Запуск speed.tlab.pw"; _dotass_review_script "https://speed.tlab.pw" ;;
             4)
-                clear; menu_header "🇷🇺 Запуск bench.gig.ovh"; echo "Загрузка скрипта..."; wget -qO- bench.gig.ovh | bash ;;
+                clear; menu_header "🇷🇺 Запуск bench.gig.ovh"; _dotass_review_script "https://bench.gig.ovh" ;;
             5)
-                clear; menu_header "🇷🇺 Запуск bench.tlab.pw"; echo "Загрузка скрипта..."; wget -qO- bench.tlab.pw | bash ;;
+                clear; menu_header "🇷🇺 Запуск bench.tlab.pw"; _dotass_review_script "https://bench.tlab.pw" ;;
             [bB]) break ;;
             *) err "Неверный выбор."; sleep 1 ;;
         esac

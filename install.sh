@@ -7,9 +7,19 @@ branch=main
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir "$tmp/src"
-echo "DotAss: $repo ($branch)"
+revision=${2:-}
+if [[ -z "$revision" ]]; then
+    revision=$(curl -fsS --proto '=https' --connect-timeout 10 --max-time 30 \
+        -H 'Accept: application/vnd.github.sha' "https://api.github.com/repos/$repo/commits/$branch")
+fi
+[[ "$revision" =~ ^[a-f0-9]{40}$ ]] || { echo "Не удалось определить SHA DotAss." >&2; exit 1; }
+echo "DotAss: $repo ($revision)"
 curl -fsSL --proto '=https' --connect-timeout 15 --max-time 180 \
-    "https://github.com/$repo/archive/refs/heads/$branch.tar.gz" -o "$tmp/source.tar.gz"
+    "https://github.com/$repo/archive/$revision.tar.gz" -o "$tmp/source.tar.gz"
+tar -tzf "$tmp/source.tar.gz" | awk -v prefix="DotAss-$revision/" '
+    index($0, prefix) != 1 || /(^|\/)\.\.(\/|$)/ { exit 1 }
+    END { if (!NR) exit 1 }
+' || { echo "Архив не соответствует коммиту DotAss." >&2; exit 1; }
 tar -xzf "$tmp/source.tar.gz" --no-same-owner --strip-components=1 -C "$tmp/src"
 # A stale archive from the original fork must never launch its old installer.
 [[ -f "$tmp/src/modules/core/deploy.sh" ]] || { echo "Архив DotAss неполный." >&2; exit 1; }

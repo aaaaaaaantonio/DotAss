@@ -1,6 +1,6 @@
 # DotAss
 
-[Русский](README.md) · **English** · `v0.002`
+[Русский](README.md) · **English** · `v0.003`
 
 DotAss is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
 
@@ -23,6 +23,10 @@ dotass
 ```
 
 The menu uses sudo when run by a regular user. Press **q** to quit. When an update is available, press **u** in the main menu. New installations only create the dotass command.
+
+## Security in v0.003
+
+Verify the SSH fingerprint with the server administrator on first connection. Move any saved Skynet passwords to a password manager before confirming removal. The installer uses the GitHub API to select a commit before downloading the archive. [Security review in Russian](docs/security-v0.003.md).
 
 ## Modules
 

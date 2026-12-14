@@ -8,26 +8,34 @@
 #
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
 
+# Только созданный mktemp файл в /tmp, без использования произвольного вывода SSH.
+_skynet_tempfile() {
+    local path
+    path=$(ssh -n -F /dev/null -o StrictHostKeyChecking=yes -o BatchMode=yes \
+        -o IdentitiesOnly=yes -o ConnectTimeout=10 -i "$1" -p "$2" "$3" \
+        'umask 077; mktemp /tmp/dotass.XXXXXXXXXXXX') || return 1
+    [[ "$path" =~ ^/tmp/dotass[.][a-zA-Z0-9]{12}$ ]] || return 1
+    printf '%s' "$path"
+}
+
 # Выполнить выбранный плагин Skynet на одном сервере
 _skynet_run_plugin_on_server() {
-    local plugin="$1" name="$2" user="$3" ip="$4" port="$5" key_path="$6" sudo_pass="${7:-}"
+    local plugin="$1" name="$2" user="$3" ip="$4" port="$5" key_path="$6"
     printf "\n"; warn "--- Сервер: $name ---"
-    # Лечим ключ хоста на случай, если сервер был переустановлен
-    _skynet_heal_host_key "$ip" "$port"
     
-    local ssh_opts=(-P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o StrictHostKeyChecking=no -o ConnectTimeout=10)
+    local ssh_opts=(-P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o StrictHostKeyChecking=yes -o ConnectTimeout=10)
     
-    # Копируем плагин на удалённую машину
-    if ! scp -q "${ssh_opts[@]}" "$plugin" "${user}@${ip}:/tmp/reshala_plugin.sh"; then
+    local temp_plugin_path
+    temp_plugin_path=$(_skynet_tempfile "$key_path" "$port" "$user@$ip") || return 1
+    if ! scp -q "${ssh_opts[@]}" "$plugin" "${user}@${ip}:${temp_plugin_path}"; then
         err "Не удалось скопировать плагин на $name (timeout/access)."
         return 1
     fi
 
-    local run_cmd="bash /tmp/reshala_plugin.sh; rm -f /tmp/reshala_plugin.sh"
+    local run_cmd="bash ${temp_plugin_path}; rc=\$?; rm -f ${temp_plugin_path}; exit \$rc"
     
-    # Если пользователь не root и есть пароль, используем sudo
-    if [[ "$user" != "root" && -n "$sudo_pass" ]]; then
-        run_cmd="echo '$sudo_pass' | sudo -S -p '' bash -c '$run_cmd'"
+    if [[ "$user" != root ]] && ask_yes_no "Запустить плагин через sudo на $name?" n; then
+        printf -v run_cmd 'sudo bash -c %q' "$run_cmd"
     fi
 
     ssh -t "${ssh_opts[@]/#-P/-p}" "${user}@${ip}" "$run_cmd"
@@ -35,25 +43,23 @@ _skynet_run_plugin_on_server() {
 
 # Запуск плагина Skynet на ОДНОМ сервере с дополнительными переменными окружения
 _skynet_run_plugin_on_server_with_env() {
-    local plugin="$1" env_vars="$2" name="$3" user="$4" ip="$5" port="$6" key_path="$7" sudo_pass="${8:-}"
+    local plugin="$1" env_vars="$2" name="$3" user="$4" ip="$5" port="$6" key_path="$7"
     printf "\n"; warn "--- Сервер: $name ---"
-    # Лечим ключ хоста на случай, если сервер был переустановлен
-    _skynet_heal_host_key "$ip" "$port"
 
-    local ssh_opts=(-P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o StrictHostKeyChecking=no -o ConnectTimeout=10)
+    local ssh_opts=(-P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o StrictHostKeyChecking=yes -o ConnectTimeout=10)
 
-    # Копируем плагин
-    if ! scp -q "${ssh_opts[@]}" "$plugin" "${user}@${ip}:/tmp/reshala_plugin.sh"; then
+    local temp_plugin_path
+    temp_plugin_path=$(_skynet_tempfile "$key_path" "$port" "$user@$ip") || return 1
+    if ! scp -q "${ssh_opts[@]}" "$plugin" "${user}@${ip}:${temp_plugin_path}"; then
         err "Не удалось скопировать плагин на $name (timeout/access)."
         return 1
     fi
 
     # env_vars – это строка наподобие "VAR1=val1 VAR2=val2"
-    local run_cmd="${env_vars} bash /tmp/reshala_plugin.sh; rm -f /tmp/reshala_plugin.sh"
+    local run_cmd="${env_vars} bash ${temp_plugin_path}; rc=\$?; rm -f ${temp_plugin_path}; exit \$rc"
 
-    # Если пользователь не root и есть пароль, используем sudo
-    if [[ "$user" != "root" && -n "$sudo_pass" ]]; then
-        run_cmd="echo '$sudo_pass' | sudo -S -p '' bash -c '$run_cmd'"
+    if [[ "$user" != root ]] && ask_yes_no "Запустить плагин через sudo на $name?" n; then
+        printf -v run_cmd 'sudo bash -c %q' "$run_cmd"
     fi
 
     ssh -t "${ssh_opts[@]/#-P/-p}" "${user}@${ip}" "$run_cmd"
@@ -68,17 +74,17 @@ _skynet_run_plugin_for_capture() {
     local ip="$5"
     local port="$6"
     local key_path="$7"
-    local temp_plugin_path="/tmp/reshala_plugin_$$_${RANDOM}"
 
-    # Копируем плагин
-    if ! scp -q -P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o BatchMode=yes "$plugin" "${user}@${ip}:${temp_plugin_path}" 2>/dev/null; then
+    local temp_plugin_path
+    temp_plugin_path=$(_skynet_tempfile "$key_path" "$port" "$user@$ip") || return 1
+    if ! scp -q -P "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o BatchMode=yes "$plugin" "${user}@${ip}:${temp_plugin_path}" 2>/dev/null; then
         # Не выводим ошибку, просто возвращаем пустоту, т.к. это может быть простая недоступность хоста
         return 1
     fi
     
     # Выполняем и захватываем вывод. Без -t для чистого вывода.
     local output
-    output=$(ssh -p "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o BatchMode=yes "${user}@${ip}" "${env_vars} bash ${temp_plugin_path}; rm -f ${temp_plugin_path}" 2>/dev/null)
+    output=$(ssh -p "$port" -F /dev/null -o IdentitiesOnly=yes -i "$key_path" -o ConnectTimeout=5 -o StrictHostKeyChecking=yes -o BatchMode=yes "${user}@${ip}" "${env_vars} bash ${temp_plugin_path}; rc=\$?; rm -f ${temp_plugin_path}; exit \$rc" 2>/dev/null)
     
     echo "$output"
 }

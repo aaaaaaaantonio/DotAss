@@ -93,6 +93,7 @@ if [[ -e "$dest" ]]; then
     bash -n "$conf"
     echo "Перенос настроек в DotAss $version"
 fi
+chmod -R go-w .
 chmod 600 "$conf" config/updater.conf
 chmod 755 . reshala.sh
 wrapper=$(mktemp "$launcher.XXXXXXXX")
