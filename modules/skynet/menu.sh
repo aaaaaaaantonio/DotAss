@@ -435,7 +435,7 @@ REMOTE_SCRIPT
             ssh "${ssh_opts[@]}" "$remote_target" "$remote_exec_command"
         elif [[ -n "$s_pass" ]]; then
             # Важно: перенаправляем stdin обратно на терминал (< /dev/tty), 
-            # иначе интерактивное меню Решалы попытается читать из трубы (pipe) от команды echo '$s_pass'
+            # иначе интерактивное меню DotAss попытается читать из трубы (pipe) от команды echo '$s_pass'
             local sudo_wrapper_command="echo '$s_pass' | sudo -S -p '' bash -c \"${remote_exec_command} < /dev/tty\""
             ssh "${ssh_opts[@]}" "$remote_target" "$sudo_wrapper_command"
         else

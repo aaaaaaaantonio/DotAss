@@ -19,12 +19,20 @@ curl() {
     tar czf "${!#}" src
 }
 export -f curl
+echo unrelated > bin/dotass
+if bash src/install.sh; then exit 1; fi
+grep -Fxq unrelated bin/dotass
+rm bin/dotass
 bash src/install.sh
 app=opt/reshala
 conf=$app/config/reshala.conf
-test -x bin/reshala
+test -x bin/dotass
 test -x "$app/reshala.sh"
+test ! -e bin/reshala
+test "$(bin/dotass --version)" = "DotAss v0.002"
+ln -s "$root/$app/reshala.sh" bin/reshala
 if [[ -f legacy.conf ]]; then
+    rm bin/dotass
     cp legacy.conf "$conf"
     cp legacy.sh "$app/reshala.sh"
     echo "Testing legacy v3.135 from Git"
@@ -36,6 +44,7 @@ echo marker > "$app/custom"
 bash src/install.sh
 grep -Fxq 'readonly REPO_OWNER="aaaaaaaantonio"' "$conf"
 grep -Fxq 'readonly REPO_NAME="DotAss"' "$conf"
+test "$(bin/reshala --version)" = "DotAss v0.002"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 grep -Fxq 'DEBUG_MODE="on"' "$conf"
 grep -Fxq 'TG_CHAT_ID=""' "$conf"
@@ -46,36 +55,37 @@ version=$(grep '^readonly VERSION=' src/reshala.sh | cut -d'"' -f2)
 probe=$(sed -n "s/.*local remote_ver_cmd='\(.*\)'/\1/p" src/modules/skynet/menu.sh)
 test "$(bash -c "${probe//\/opt/$root\/opt}")" = "$version"
 bash src/install.sh "$version"
+test "$(bin/reshala --version)" = "DotAss v0.002"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 echo unchanged > "$app/custom"
 if bash src/install.sh v0; then exit 1; fi
 test -f "$app/custom"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.003"/' src/reshala.sh
+bash src/install.sh v0.003
 sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.002"/' src/reshala.sh
-bash src/install.sh v0.002
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.001"/' src/reshala.sh
 if bash src/install.sh; then exit 1; fi
-grep -Fxq 'readonly VERSION="v0.002"' "$app/reshala.sh"
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.002"/' src/reshala.sh
+grep -Fxq 'readonly VERSION="v0.003"' "$app/reshala.sh"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.003"/' src/reshala.sh
 echo unchanged > "$app/custom"
 # Fail the last rename and check rollback.
 mv() {
-    if [[ "${!#}" == "$root/bin/reshala" ]]; then return 1; fi
+    if [[ "${!#}" == "$root/bin/dotass" ]]; then return 1; fi
     command mv "$@"
 }
 export root
 export -f mv
 if bash src/install.sh; then exit 1; fi
 test -f "$app/custom"
-test -x bin/reshala
+test -x bin/dotass
 test "$(stat -c %a "$conf")" = 600
 (
     SCRIPT_DIR="$root/$app"
     source "$conf"
     [[ $INSTALLER_URL_RAW == https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh ]]
     source "$app/modules/core/self_update.sh"
-    VERSION=v0.001
-    remote=v0.002
-    version=v0.002
+    VERSION=v0.002
+    remote=v0.003
+    version=v0.003
     curl() {
         case "${!#}" in
             https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/reshala.sh\?cb=*) sed "s/$version/$remote/g" "$app/reshala.sh" ;;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================ #
-# ==        RESHALA eBPF TRAFFIC LIMITER CONTROLLER         == #
+# ==        DotAss eBPF TRAFFIC LIMITER CONTROLLER         == #
 # ==              reshala_ctrl.py  v4.0 (Multi-Rule)        == #
 # ============================================================ #
 #
@@ -574,7 +574,7 @@ def dump_stats(pin_dir, rule_filter=None, full=False, rules_file=DEFAULT_RULES_F
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="Reshala eBPF Traffic Limiter Controller v4.0 (Multi-Rule)")
+        description="DotAss eBPF Traffic Limiter Controller v4.0 (Multi-Rule)")
     parser.add_argument("--pin-dir",    default=DEFAULT_PIN_DIR)
     parser.add_argument("--rules-file", default=DEFAULT_RULES_FILE)
 

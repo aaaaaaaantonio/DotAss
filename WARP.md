@@ -29,12 +29,12 @@ bash reshala.sh install
 
 ### After installation on a test server
 
-The in-repo installer (`modules/self_update.sh`) installs the framework into `/opt/reshala` and symlinks the main entrypoint to `/usr/local/bin/reshala` (see `INSTALL_PATH` in `config/reshala.conf`).
+The in-repo installer (`modules/core/deploy.sh`) installs the framework into `/opt/reshala` and writes a launcher to `/usr/local/bin/dotass` (see `INSTALL_PATH` in `config/reshala.conf`).
 
 - Normal entrypoint after installation:
 
 ```bash
-sudo reshala
+sudo dotass
 ```
 
 - Inside the TUI main menu:
@@ -65,7 +65,7 @@ These flows are the primary way to verify that installation, update, and uninsta
   - `main()` performs startup duties:
     - Initializes logging via `init_logger` (from `modules/common.sh`).
     - Enforces root execution (`EUID == 0`).
-    - Special‑cases the `install` argument to hand off to `modules/self_update.sh::install_script` and then ensure `sudo` is installed.
+    - Special‑cases the `install` argument to hand off to `modules/core/self_update.sh::install_script` and then ensure `sudo` is installed.
     - Starts a background update check (`run_module self_update check_for_updates &`) and then drops into `show_main_menu`.
 
 ### Configuration layer
@@ -73,7 +73,7 @@ These flows are the primary way to verify that installation, update, and uninsta
 - `config/reshala.conf` centralizes configuration and constants, many of them marked `readonly` and assumed global:
   - Logging, paths and persistence:
     - `LOGFILE` – primary log file (used by `log`).
-    - `INSTALL_PATH` – symlink for the installed command (typically `/usr/local/bin/reshala`).
+    - `INSTALL_PATH` – symlink for the installed command (typically `/usr/local/bin/dotass`).
     - `FLEET_DATABASE_FILE` – file backing Skynet’s fleet database in the user’s home directory.
   - Update configuration:
     - `REPO_OWNER`, `REPO_NAME`, `REPO_BRANCH` – define which GitHub repo/branch to pull updates from.
@@ -550,7 +550,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
 
 ### 2025-11-25 – Plan: Remnawave panel/node modules and certificate strategy
 
-- **Goal:** integrate Remnawave panel and nodes into Reshala as first-class modules, using Skynet for remote node installs and keeping full compatibility with the existing Remnawave installer logic.
+- **Goal:** integrate Remnawave panel and nodes into DotAss as first-class modules, using Skynet for remote node installs and keeping full compatibility with the existing Remnawave installer logic.
 - **Modules to create:**
   - `modules/remnawave_panel_node.sh` – installs panel + node on the current server (port of donor `installation()` / `install_remnawave()`): asks for panel/subscription/selfsteal domains, prepares `/opt/remnawave` (`.env`, `docker-compose.yml`, `nginx.conf`), generates/attaches certificates, registers superadmin, creates config profile + node + host via HTTP API, updates squads, starts docker and sets up a masking site.
   - `modules/remnawave_panel.sh` – installs only the panel on the current server (port of `installation_panel()`), including API-driven config profile/node/host bootstrap without a local node container.
@@ -564,7 +564,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
   - The donor script already supports two methods via certbot:
     - **Cloudflare API (DNS-01, wildcard)**.
     - **ACME HTTP-01 (один домен, без wildcard)**.
-  - In the new Reshala modules, при установке **ноды** (локально или через Skynet) пользователь будет явно выбирать:
+  - In the new DotAss modules, при установке **ноды** (локально или через Skynet) пользователь будет явно выбирать:
     - `[1]` «Нода будет использовать wildcard-сертификат панели (Cloudflare API)» – допустимо **только если** панель действительно настроена на Cloudflare API / wildcard.
     - `[2]` «Сгенерировать отдельный сертификат на этой ноде (ACME HTTP-01 или свой Cloudflare)`. 
   - Для варианта `[1]` (Cloudflare/wildcard):
@@ -817,14 +817,14 @@ These are core conventions and contracts for «Решала». When you change o
 - **Entry point:**
   - `reshala.sh` is the only supported entrypoint.
   - It must continue to support:
-    - `sudo reshala` – normal interactive run.
+    - `sudo dotass` – normal interactive run.
     - `bash reshala.sh install` – local install mode used by `install.sh`.
 - **Script layout:**
   - `SCRIPT_DIR` is the root for all relative paths; do not hardcode absolute paths to repo files.
   - Config lives in `config/reshala.conf`. New persistent knobs must go there and be accessed via `get_config_var` / `set_config_var`.
   - Shared logic lives in `modules/common.sh`. New cross-cutting helpers go here, not ad‑hoc in random modules.
 - **Install location and symlink:**
-  - `INSTALL_PATH` is defined in `config/reshala.conf` (default `/usr/local/bin/reshala`).
+  - `INSTALL_PATH` is defined in `config/reshala.conf` (default `/usr/local/bin/dotass`).
   - On install/update, `/opt/reshala` is the canonical home of the code; do **not** change this without also updating `install.sh`, `self_update.sh` and docs.
 
 ### 2. Privileges, OS support and external commands

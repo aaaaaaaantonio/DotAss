@@ -1,4 +1,4 @@
-# 🚦 Шейпер трафика Reshala (eBPF + EDT) — Multi-Rule
+# 🚦 Шейпер трафика DotAss (eBPF + EDT) — Multi-Rule
 
 > **Версия системы:** v4.0.1 (Multi-Rule)
 > **Движок:** eBPF + EDT (Earliest Departure Time)

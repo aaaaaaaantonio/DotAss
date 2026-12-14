@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==        VPN GATEWAY MODULE: ДЛЯ RESHALA-ECOSYSTEM        == #
+# ==        VPN GATEWAY MODULE: ДЛЯ DotAss        == #
 # ============================================================ #
 #
 # Упрощенное и автоматизированное меню управления лендингом/gateway.
@@ -1259,7 +1259,7 @@ _vgw_detect_show_plan() {
     esac
 
     if [[ "$csrc" == "certwarden"* && "$CSRC_EFFECTIVE" == "reshala" ]]; then
-        echo -e "  ${C}║${E}  SSL:        ${G}certwarden -> Let's Encrypt (reshala)${E} ${W}(не совпадает домен!)${E}"
+        echo -e "  ${C}║${E}  SSL:        ${G}certwarden -> Let's Encrypt (DotAss)${E} ${W}(не совпадает домен!)${E}"
     else
         echo -e "  ${C}║${E}  SSL:        ${G}${CSRC_EFFECTIVE}${E}"
     fi
@@ -1363,11 +1363,11 @@ _vgw_resolve_ssl_paths() {
         certwarden)
             # ── Ключевая проверка: certwarden для НАШЕГО домена или чужого? ──
             # csrc_cont содержит путь внутри контейнера, например:
-            #   /etc/nginx/ssl/donmatteo.monster   → домен: donmatteo.monster
+            #   /etc/nginx/ssl/example.org   → домен: example.org
             #   /etc/nginx/ssl/lendinghello.mooo.com → домен: lendinghello.mooo.com
             #
-            # Также поддерживаем Wildcard-сертификаты (например, если certwarden для домена donmatteo.monster,
-            # а public_domain это lendinghello.donmatteo.monster — он подходит!).
+            # Также поддерживаем Wildcard-сертификаты (например, если certwarden для домена example.org,
+            # а public_domain это lendinghello.example.org — он подходит!).
             local cw_domain cw_clean
             cw_domain=$(basename "$csrc_cont")
             cw_clean="${cw_domain#\*.}" # Срезаем leading *. если есть
@@ -1401,7 +1401,7 @@ _vgw_resolve_ssl_paths() {
                 VOLUME_NEEDED="0"
                 CSRC_EFFECTIVE="certwarden"
             else
-                # ❌ certwarden для ДРУГОГО домена (donmatteo.monster ≠ lendinghello.mooo.com)
+                # ❌ certwarden для ДРУГОГО домена (example.org ≠ lendinghello.mooo.com)
                 # → Используем наши reshala/acme сертификаты для public_domain
                 warn "certwarden смонтирован для домена '${cw_domain}',"
                 warn "  а домен лендинга '${public_domain:-?}' — это другой домен."
@@ -2685,7 +2685,7 @@ EOF
         if [[ -n "$cname" ]]; then
             echo -e "  ${R}${B}🐳 ОБЯЗАТЕЛЬНО: НАСТРОЙКА ТОМА (VOLUME) В DOCKER-COMPOSE ДЛЯ NGINX (${cname})${E}"
             echo -e "  Поскольку ваш Nginx работает в контейнере Docker, ему требуются SSL-сертификаты."
-            echo -e "  Чтобы применить автоматические сертификаты Bedolaga / Reshala:"
+            echo -e "  Чтобы применить автоматические сертификаты Bedolaga / DotAss:"
             echo ""
             echo -e "  1. Откройте ваш ${B}docker-compose.yml${E} файл, где описан сервис Nginx (${cname}),"
             echo -e "     и добавьте в секцию ${B}volumes:${E} следующие строки монтирования:"
@@ -2722,7 +2722,7 @@ EOF
         echo -e "  Ему требуются SSL-сертификаты. Проверьте ваш статус монтирования:"
         echo ""
         if [[ "$docker_mount_notice" == "1" ]]; then
-            echo -e "  ${G}${B}👉 ИСПОЛЬЗОВАНИЕ АВТО-СЕРТИФИКАТОВ BEDOLAGA / RESHALA${E}"
+            echo -e "  ${G}${B}👉 ИСПОЛЬЗОВАНИЕ АВТО-СЕРТИФИКАТОВ BEDOLAGA / DotAss${E}"
             echo -e "     Для этого ${B}ОБЯЗАТЕЛЬНО${E} добавьте в секцию ${B}volumes:${E} вашего Nginx"
             echo -e "     в файле ${B}docker-compose.yml${E} (или аналогичном) следующие строки:"
             echo -e "  ${G}       - ${VOLUME_HOST:-$csrc_host}:/etc/nginx/certs:ro${E}"
@@ -2741,7 +2741,7 @@ EOF
             echo -e "     в ${B}docker-compose.yml${E} для Nginx ${G}НЕ ТРЕБУЕТСЯ!${E} Всё уже готово."
             echo -e "     (Конфиг Nginx ниже автоматически настроен на пути внутри контейнера)"
             echo ""
-            echo -e "  ${W}${B}👉 ЕСЛИ ВЫ ХОТИТЕ ПЕРЕЙТИ НА АВТО-СЕРТИФИКАТЫ BEDOLAGA / RESHALA${E}"
+            echo -e "  ${W}${B}👉 ЕСЛИ ВЫ ХОТИТЕ ПЕРЕЙТИ НА АВТО-СЕРТИФИКАТЫ BEDOLAGA / DotAss${E}"
             echo -e "     Если хотите, чтобы наш встроенный Let's Encrypt сам получал/продлевал SSL:"
             echo -e "     1. Добавьте в секцию ${B}volumes:${E} вашего Nginx в ${B}docker-compose.yml${E}:"
             echo -e "  ${W}          - $(_vgw_certs_dir):/etc/nginx/certs:ro${E}"
@@ -3659,7 +3659,7 @@ vgw_manage_landing_pages() {
         default_offer=$(_vgw_read_quick_field default_offer 2>/dev/null || echo "не задан")
         public_domain=$(_vgw_read_quick_field public_domain 2>/dev/null || echo "")
         echo -e "  ${C_GRAY}💡 Как это работает:${C_RESET}"
-        echo -e "  • У вас есть кабинет (например: ${G}https://webcabinet.donmatteo.monster/buy/wl-lte${E})."
+        echo -e "  • У вас есть кабинет (например: ${G}https://webcabinet.example.org/buy/wl-lte${E})."
         echo -e "  • В поле ${B}Оффер (Target Offer)${E} указывается только код тарифа: ${G}wl-lte${E}."
         echo -e "  • Шлюз при переходе на путь (Path) перенаправит клиента на ${G}/buy/<код_оффера>${E}"
         echo -e "    и проксирует страницу оплаты вашего реального кабинета."

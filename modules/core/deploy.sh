@@ -4,7 +4,7 @@ set -euo pipefail
 [[ $EUID == 0 ]] || exit 1
 src=$(cd "$(dirname "$0")/../.." && pwd -P)
 dest=/opt/reshala
-launcher=/usr/local/bin/reshala
+launcher=/usr/local/bin/dotass
 mkdir -p /opt /usr/local/bin
 exec 9>/opt/.dotass.lock
 flock -n 9 || { echo "Установка уже выполняется." >&2; exit 1; }
@@ -53,6 +53,12 @@ version=$(sed -n 's/^readonly VERSION="\([^"]*\)"$/\1/p' reshala.sh)
 [[ $version =~ ^v[0-9]+[.][0-9]{3}$ && ( -z ${1:-} || $version == "$1" ) ]] || {
     echo "Версия архива изменилась. Повтори проверку обновлений." >&2; exit 1;
 }
+if [[ -e "$launcher" || -L "$launcher" ]]; then
+    if [[ ! -d "$dest" || -L "$launcher" || ! -f "$launcher" ]] ||
+       ! grep -Fxq 'exec /opt/reshala/reshala.sh "$@"' "$launcher"; then
+        echo "Команда $launcher уже занята." >&2; exit 1
+    fi
+fi
 if [[ -e "$dest" ]]; then
     [[ -s "$dest/reshala.sh" && -s "$dest/$conf" && ! -L "$dest/$conf" ]] || {
         echo "Неизвестная установка в $dest. Файлы оставлены на месте." >&2; exit 1;
@@ -86,15 +92,13 @@ if [[ -e "$dest" ]]; then
     [[ -s "$conf" ]]
     bash -n "$conf"
     echo "Перенос настроек в DotAss $version"
-elif [[ -e "$launcher" || -L "$launcher" ]]; then
-    echo "Команда $launcher уже занята." >&2; exit 1
 fi
 chmod 600 "$conf" config/updater.conf
-chmod 755 reshala.sh
+chmod 755 . reshala.sh
 wrapper=$(mktemp "$launcher.XXXXXXXX")
 cat > "$wrapper" <<'LAUNCH'
 #!/bin/bash
-if (( EUID )); then
+if (( EUID )) && [[ ${1:-} != --version ]]; then
     exec sudo /opt/reshala/reshala.sh "$@"
 fi
 exec /opt/reshala/reshala.sh "$@"
@@ -112,4 +116,4 @@ fi
 mv -T "$stage" "$dest"
 mv -Tf "$wrapper" "$launcher"
 committed=1
-echo "DotAss $version установлен. Команда запуска: reshala"
+echo "DotAss $version установлен. Команда запуска: dotass"

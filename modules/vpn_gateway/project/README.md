@@ -17,7 +17,7 @@
 
 ## ⚡ Быстрый старт (5–10 минут)
 
-### Вариант 0 (самый быстрый): единая интерактивная решала
+### Вариант 0 (самый быстрый): единая интерактивная DotAss
 
 ```bash
 cd /opt/vpn-gateway-project
@@ -31,7 +31,7 @@ cd /opt/vpn-gateway-project
 - certs (выпуск/обновление/cron);
 - uninstall (безопасные режимы удаления).
 
-Также можно запускать в командном режиме (под будущий модуль Reshala-Remnawave-Bedolaga):
+Также можно запускать в командном режиме (под будущий модуль DotAss):
 
 ```bash
 ./scripts/gatewayctl.sh install
@@ -40,7 +40,7 @@ cd /opt/vpn-gateway-project
 ./scripts/gatewayctl.sh uninstall-dry
 ```
 
-Для встраивания в основной скрипт решалы добавлены служебные команды:
+Для встраивания в основной скрипт DotAss добавлены служебные команды:
 
 ```bash
 ./scripts/gatewayctl.sh manifest

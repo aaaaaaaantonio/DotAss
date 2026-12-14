@@ -14,8 +14,8 @@ tar -xzf "$tmp/source.tar.gz" --no-same-owner --strip-components=1 -C "$tmp/src"
 # A stale archive from the original fork must never launch its old installer.
 [[ -f "$tmp/src/modules/core/deploy.sh" ]] || { echo "Архив DotAss неполный." >&2; exit 1; }
 bash "$tmp/src/modules/core/deploy.sh" "${1:-}"
-if [[ ${RESHALA_NO_AUTOSTART:-0} != 1 ]]; then
+if [[ ${DOTASS_NO_AUTOSTART:-${RESHALA_NO_AUTOSTART:-0}} != 1 ]]; then
     rm -rf -- "$tmp"
     trap - EXIT
-    exec /usr/local/bin/reshala
+    exec /usr/local/bin/dotass
 fi

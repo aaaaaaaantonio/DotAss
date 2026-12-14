@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.001                                     == #
+# ==      DotAss v0.002                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -8,7 +8,7 @@
 #
 # @menu.manifest
 #
-# @item( main | d | 🗑️  Снести Решалу | _reshala_uninstall_wrapper | 90 | 90 | Удаляет все файлы и конфигурацию Решалы. )
+# @item( main | d | 🗑️  Удалить DotAss | _reshala_uninstall_wrapper | 90 | 90 | Удаляет все файлы и конфигурацию DotAss. )
 #
 
 set -uo pipefail
@@ -27,7 +27,11 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.001"
+readonly VERSION="v0.002"
+if [[ ${1:-} == --version ]]; then
+    echo "$PROJECT_NAME $VERSION"
+    exit 0
+fi
 
 # ============================================================ #
 #              ПОДГОТОВКА И ЗАГРУЗКА КОМПОНЕНТОВ               #
@@ -103,114 +107,9 @@ run_module() {
     fi
 }
 
-# Помощник для кликабельных ссылок в терминале
-_printf_link() {
-    local text="$1"
-    local url="$2"
-    local color="${3:-$C_CYAN}"
-    # Используем OSC 8 для создания настоящей кликабельной гиперссылки, 
-    # а рядом оставляем саму ссылку серым текстом для визуальной ясности.
-    printf "  ${C_MAGENTA}║${C_RESET}     %b\e]8;;%s\e\\%s\e]8;;\e\\%b %b(%s)%b\n" "$color" "$url" "$text" "$C_RESET" "$C_GRAY" "$url" "$C_RESET"
-}
-
-# Страница поддержки разработчика
-show_support_page() {
-    # === ПАНЕЛЬ УПРАВЛЕНИЯ (1 = Показать, 0 = Скрыть) ===
-    local SHOW_USDT=1
-    local SHOW_BTC=1
-    local SHOW_TON=0
-    local SHOW_PLATEGA=0     # По умолчанию скрыто, как ты просил
-    local SHOW_TRIBUT=1      # Донат через Tribut (Telegram)
-    local SHOW_GROUP=1       # Группа ТГ Решалы
-    local SHOW_SITE=1        # Сайт Решалы
-    
-    # === НАСТРОЙКИ (Просто поменяй значения ниже) ===
-    local DON_USDT_ADDR="TKPnnmtJcDM7B2uCoLQciwZmS7f8ckMNx9" 
-    local DON_BTC_ADDR="bc1q235adg3dd4t43jmkpqka0hj305la43md38fc0n" 
-    local DON_TON_ADDR="UQ..." 
-    local DON_PLATEGA_URL="https://platega.com/secret"
-    local DON_TRIBUT_URL="https://t.me/tribute/app?startapp=dxrn"
-    
-    local LINK_GROUP_URL="https://t.me/reshala_prod"
-    local LINK_SITE_URL="${REPO_URL}"
-    # ========================================================
-
-    clear
-    # Логотип РЕШАЛА с градиентом
-    echo -e "  ${C_CYAN}  ██████╗ ███████╗███████╗██╗  ██╗ █████╗ ██╗      █████╗ ${C_RESET}"
-    echo -e "  ${C_CYAN}  ██╔══██╗██╔════╝██╔════╝██║  ██║██╔══██╗██║     ██╔══██╗${C_RESET}"
-    echo -e "  ${C_BLUE}  ██████╔╝█████╗  ███████╗███████║███████║██║     ███████║${C_RESET}"
-    echo -e "  ${C_BLUE}  ██╔══██╗██╔══╝  ╚════██║██╔══██║██╔══██║██║     ██╔══██║${C_RESET}"
-    echo -e "  ${C_RED}  ██║  ██║███████╗███████║██║  ██║██║  ██║███████╗██║  ██║${C_RESET}"
-    echo -e "  ${C_RED}  ╚═╝  ╚═╝╚══════╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝${C_RESET}"
-    echo
-    echo -e "           ${C_BOLD}${C_WHITE}от ${C_YELLOW}DonMatteo${C_WHITE} с любовью блять!${C_RESET}"
-    echo
-    
-    echo -e "  ${C_MAGENTA}╔═════════════════════════════════════════════════════════════════╗${C_RESET}"
-    echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_YELLOW}🚀 ПОДДЕРЖИ ПРОЕКТ — ВДОХНОВИ НА НОВЫЕ ФИЧИ!${C_RESET}"
-    echo -e "  ${C_MAGENTA}╠═════════════════════════════════════════════════════════════════╝${C_RESET}"
-    echo -e "  ${C_MAGENTA}║${C_RESET}"
-    
-    if [[ "$SHOW_USDT" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}💎 USDT (TRC20):${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}     ${C_WHITE}${DON_USDT_ADDR}${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-    fi
-
-    if [[ "$SHOW_BTC" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}💰 Bitcoin (BTC):${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}     ${C_WHITE}${DON_BTC_ADDR}${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-    fi
-
-    if [[ "$SHOW_TON" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}💎 TON (Kripta):${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}     ${C_WHITE}${DON_TON_ADDR}${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-    fi
-
-    if [[ "$SHOW_PLATEGA" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}💳 Platega (Bank Card):${C_RESET}"
-        _printf_link "🚀 Донейт через Platega" "${DON_PLATEGA_URL}" "${C_CYAN}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-    fi
-
-    if [[ "$SHOW_TRIBUT" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}📱 Донат через Tribut (Telegram):${C_RESET}"
-        _printf_link "💎 Кнопка доната Tribut" "${DON_TRIBUT_URL}" "${C_CYAN}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-    fi
-
-    if [[ "$SHOW_GROUP" == "1" || "$SHOW_SITE" == "1" ]]; then
-        echo -e "  ${C_MAGENTA}╠═════════════════════════════════════════════════════════════════╗${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_YELLOW}🔗 ПОЛЕЗНЫЕ ССЫЛКИ:${C_RESET}"
-        echo -e "  ${C_MAGENTA}╠═════════════════════════════════════════════════════════════════╝${C_RESET}"
-        echo -e "  ${C_MAGENTA}║${C_RESET}"
-        
-        if [[ "$SHOW_GROUP" == "1" ]]; then
-            echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}🚀 Группа ТГ Решалы:${C_RESET}"
-            _printf_link "✈️ Вступить в сообщество" "${LINK_GROUP_URL}" "${C_CYAN}"
-            echo -e "  ${C_MAGENTA}║${C_RESET}"
-        fi
-
-        if [[ "$SHOW_SITE" == "1" ]]; then
-            echo -e "  ${C_MAGENTA}║${C_RESET}  ${C_GREEN}🌐 Официальный Репозиторий:${C_RESET}"
-            _printf_link "🌍 Перейти на GitHub" "${LINK_SITE_URL}" "${C_CYAN}"
-            echo -e "  ${C_MAGENTA}║${C_RESET}"
-        fi
-    fi
-
-    echo -e "  ${C_MAGENTA}╚═════════════════════════════════════════════════════════════════${C_RESET}"
-    echo
-    echo -e "  ${C_GRAY}Для возврата в меню нажми [Enter]${C_RESET}"
-    read -r _
-}
-
-# Главное меню
 show_main_menu() {
     # Перехватываем Ctrl+C только в главном меню, чтобы вывести сообщение
-    trap 'printf "\n%b\n" "Для выхода из Решалы используй [q]." >&2' SIGINT
+    trap 'printf "\n%b\n" "Для выхода из DotAss используй [q]." >&2' SIGINT
 
     while true; do
         run_module ui/dashboard show
@@ -236,7 +135,7 @@ show_main_menu() {
 
         # 3. Обрабатываем специальные, контекстно-зависимые пункты
         if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
-            printf_menu_option "u" "‼️ ОБНОВИТЬ РЕШАЛУ ‼️" "${C_BOLD}${C_YELLOW}"
+            printf_menu_option "u" "‼️ ОБНОВИТЬ DotAss ‼️" "${C_BOLD}${C_YELLOW}"
         fi
 
         # Пункт меню для миграций (динамический)
@@ -249,16 +148,13 @@ show_main_menu() {
         if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
             printf_menu_option "q" "🔙 ВЕРНУТЬСЯ В ЦУП" "${C_CYAN}"
         else
-            printf_menu_option "q" "🚪 Выйти из решалы" "${C_CYAN}"
+            printf_menu_option "q" "🚪 Выйти из DotAss" "${C_CYAN}"
         fi
-
-        # Кнопка поддержки (Стильно и заметно)
-        printf_menu_option "s" " 🌟 ПОДДЕРЖИ РАЗРАБОТЧИКА 🌟" "${C_BOLD}${C_YELLOW}"
 
         print_separator "-" 60
 
         local choice
-        choice=$(safe_read "Твой выбор, босс") || {
+        choice=$(safe_read "Выбери действие") || {
             _LAST_CTRLC_SIGNALED=0;
             printf "\r\033[K%b" "${C_RED}🛑 Жми [q], чтобы выйти из главного меню!${C_RESET}\n";
             continue;
@@ -377,14 +273,11 @@ show_main_menu() {
                         printf_error "Нет такого пункта."
                     fi
                     ;;
-                s|S)
-                    show_support_page
-                    ;;
                 q|Q)
                     if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
                         exit 0
                     else
-                        echo "Был рад помочь. Не обосрись. 🥃"
+                        echo "До встречи!"
                         exit 0
                     fi
                     ;;
@@ -409,11 +302,11 @@ main() {
 
     if [[ "${1:-}" == "install" ]]; then
         bash "$SCRIPT_DIR/modules/core/deploy.sh" || exit 1
-        [[ ${RESHALA_NO_AUTOSTART:-0} == 1 ]] || exec "$INSTALL_PATH"
+        [[ ${DOTASS_NO_AUTOSTART:-${RESHALA_NO_AUTOSTART:-0}} == 1 ]] || exec "$INSTALL_PATH"
         exit 0
     fi
 
-    log "Запуск фреймворка Решала ${VERSION}"
+    log "Запуск фреймворка DotAss ${VERSION}"
     run_module core/self_update check_for_updates
 
     # Автоматическое восстановление конфига и сертификатов Bedolaga при запуске / после обновлений

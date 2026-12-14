@@ -24,14 +24,14 @@ REMNA_STATE_SCANNED=0
 
 # НИЖЕ — портированная логика из старого install_reshala.sh
 
-# Проверяет, относится ли имя контейнера к экосистеме Remnawave или к Решале
+# Проверяет, относится ли имя контейнера к экосистеме Remnawave или к DotAss
 _state_is_remnawave_container() {
     local name="$1"
     case "$name" in
         # Remnawave-экосистема (все варианты именования)
         remnawave-*|remnawave|remnanode*|remnawave_bot|tinyauth|support-*)
             return 0 ;;
-        # Решала VPN Gateway stack — не чужой, наш собственный сервис
+        # DotAss VPN Gateway stack — не чужой, наш собственный сервис
         vpn-gateway|vpn-edge-nginx|project_vpn-gateway|project_vpn-edge-nginx)
             return 0 ;;
         *)

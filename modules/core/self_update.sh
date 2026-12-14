@@ -3,14 +3,19 @@
 # ==       МОДУЛЬ УСТАНОВКИ, ОБНОВЛЕНИЯ И УДАЛЕНИЯ          == #
 # ============================================================ #
 #
-# Управляет жизненным циклом самого "Решалы".
+# Управляет жизненным циклом самого "DotAss".
 #
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
 
 uninstall_script() {
-    warn "Точно хочешь выгнать Решалу НАХУЙ? УДАЛЮТСЯ ВСЕ ЕЁ ФАЙЛЫ!"
-    if ! ask_yes_no "(y/n): " "n"; then info "Отмена удаления. Решала остаётся."; return; fi
+    warn "Удалить DotAss, журнал и базу серверов Skynet?"
+    if ! ask_yes_no "(y/n): " "n"; then info "Отмена удаления. DotAss остаётся."; return; fi
     info "Начинаю самоликвидацию (удаляю бинарь, каталог /opt/reshala, лог и базу флота)..."
+    local old=/usr/local/bin/reshala
+    if [[ $(readlink "$old") == /opt/reshala/reshala.sh ]] ||
+       grep -Fq '/opt/reshala/reshala.sh' "$old" 2>/dev/null; then
+        run_cmd rm -f "$old"
+    fi
     run_cmd rm -f "$INSTALL_PATH"
     run_cmd rm -rf "/opt/reshala"
     # Сносим лог и базу флота, если есть
@@ -86,7 +91,7 @@ run_update() {
     if RESHALA_NO_AUTOSTART=1 bash "$SCRIPT_DIR/install.sh" "${LATEST_VERSION:?}"; then
         log "Скрипт успешно обновлён до версии ${LATEST_VERSION}."
         ok "Обновление завершено. Теперь у тебя версия ${LATEST_VERSION}."
-        info "Перезапускаю Решалу, чтобы все модули подхватили новую версию..."
+        info "Перезапускаю DotAss, чтобы все модули подхватили новую версию..."
         sleep 2
         cd / || true
         exec "$INSTALL_PATH"

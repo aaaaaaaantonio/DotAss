@@ -326,10 +326,10 @@ show() {
     if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
         menu_header "👁️  ПОДКЛЮЧЕН ЧЕРЕЗ SKYNET (УДАЛЕННОЕ УПРАВЛЕНИЕ) 👁️" 64 "${C_RED}"
         print_vertical_line
-        print_key_value "Агент Решалы" "${VERSION}" "$min_label_width"
+        print_key_value "Агент DotAss" "${VERSION}" "$min_label_width"
         print_vertical_line
     else
-        menu_header "🧠 ИНСТРУМЕНТ «РЕШАЛА» ${VERSION}" 62 "${C_CYAN}"
+        menu_header "🧠 ИНСТРУМЕНТ «DotAss» ${VERSION}" 62 "${C_CYAN}"
         print_vertical_line
     fi
 
