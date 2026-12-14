@@ -51,42 +51,42 @@ _self_update_is_remote_newer() {
     return 1
 }
 
+_dotass_remote_version() {
+    curl -fsSL --proto '=https' --connect-timeout 5 --max-time 12 "$1" 2>/dev/null |
+        awk -F'"' '/^readonly PROJECT_NAME=/ { project=$2 }
+                    /^readonly VERSION=/ { version=$2 }
+                    END { if (project=="DotAss") print version }'
+}
+
 check_for_updates() {
     UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_COMMIT_MESSAGE=""; LATEST_SHA=""
-    local remote_version_url="${SCRIPT_URL_RAW}?cb=$(date +%s)"
-    local remote_ver
-    remote_ver=$(curl -fsSL --proto "=https" --connect-timeout 8 --max-time 12 "$remote_version_url" 2>/dev/null \
-        | awk -F'"' '/^readonly PROJECT_NAME=/ { project=$2 }
-                     /^readonly VERSION=/ { version=$2 }
-                     END { if (project=="DotAss") print version }') || remote_ver=""
-
-    if [[ ! $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]]; then
-        debug_log "check_for_updates: не удалось получить версию с GitHub (branch=${REPO_BRANCH})"
-        UPDATE_AVAILABLE=0; LATEST_VERSION=""
-        return
+    local remote_ver sha api="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits/$REPO_BRANCH"
+    UPDATE_ERROR="Не удалось проверить версию на GitHub."
+    # Only startup uses the inexpensive branch lookup. Manual checks go straight to the commit.
+    if [[ ${1:-auto} != manual ]]; then
+        remote_ver=$(_dotass_remote_version "$SCRIPT_URL_RAW?cb=$(date +%s)") || return 1
+        [[ $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]] || return 1
+        if ! _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
+            UPDATE_ERROR=""
+            return 0
+        fi
     fi
-
-    debug_log "check_for_updates: local=${VERSION} remote=${remote_ver}"
-
+    UPDATE_ERROR="Не удалось получить коммит через api.github.com. Проверь доступ к GitHub и лимит API."
+    sha=$(curl -fsS --proto '=https' --connect-timeout 5 --max-time 12 \
+        -H 'Accept: application/vnd.github.sha' "$api" 2>/dev/null) || return 1
+    [[ $sha =~ ^[a-f0-9]{40}$ ]] || return 1
+    UPDATE_ERROR="Не удалось подтвердить версию DotAss на raw.githubusercontent.com."
+    remote_ver=$(_dotass_remote_version "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/reshala.sh") || return 1
+    [[ $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]] || return 1
+    UPDATE_ERROR=""
     if _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
-        local api="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits/$REPO_BRANCH"
-        local sha
-        sha=$(curl -fsS --proto '=https' --connect-timeout 8 --max-time 15 \
-            -H 'Accept: application/vnd.github.sha' "$api") || return 0
-        [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || return 0
-        local pinned="https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/reshala.sh"
-        local entry
-        entry=$(curl -fsS --proto '=https' --connect-timeout 8 --max-time 15 "$pinned") || return 0
-        grep -Fxq 'readonly PROJECT_NAME="DotAss"' <<< "$entry" || return 0
-        grep -Fxq "readonly VERSION=\"$remote_ver\"" <<< "$entry" || return 0
         LATEST_SHA=$sha
         LATEST_VERSION=$remote_ver
         LATEST_COMMIT_MESSAGE="DotAss $remote_ver · $sha"
         UPDATE_AVAILABLE=1
-        log "[ОБНОВЛЕНИЕ] Доступно: $VERSION -> $remote_ver ($sha)"
-    else
-        UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_COMMIT_MESSAGE=""
+        log "[ОБНОВЛЕНИЕ] Доступно: $VERSION -> $remote_ver ($sha)" || true
     fi
+    return 0
 }
 
 run_update() {

@@ -31,7 +31,7 @@ conf=$app/config/reshala.conf
 test -x bin/dotass
 test -x "$app/reshala.sh"
 test ! -e bin/reshala
-test "$(bin/dotass --version)" = "DotAss v0.006"
+test "$(bin/dotass --version)" = "DotAss v0.007"
 ln -s "$root/$app/reshala.sh" bin/reshala
 if [[ -f legacy.conf ]]; then
     rm bin/dotass
@@ -46,7 +46,7 @@ echo marker > "$app/custom"
 bash src/install.sh
 grep -Fxq 'readonly REPO_OWNER="aaaaaaaantonio"' "$conf"
 grep -Fxq 'readonly REPO_NAME="DotAss"' "$conf"
-test "$(bin/reshala --version)" = "DotAss v0.006"
+test "$(bin/reshala --version)" = "DotAss v0.007"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 grep -Fxq 'DEBUG_MODE="on"' "$conf"
 grep -Fxq 'TG_CHAT_ID=""' "$conf"
@@ -57,7 +57,7 @@ version=$(grep '^readonly VERSION=' src/reshala.sh | cut -d'"' -f2)
 probe=$(sed -n "s/.*local remote_ver_cmd='\(.*\)'/\1/p" src/modules/skynet/menu.sh)
 test "$(bash -c "${probe//\/opt/$root\/opt}")" = "$version"
 bash src/install.sh "$version"
-test "$(bin/reshala --version)" = "DotAss v0.006"
+test "$(bin/reshala --version)" = "DotAss v0.007"
 grep -Fxq 'TG_TOKEN="sample"' "$conf"
 echo unchanged > "$app/custom"
 if bash src/install.sh "$version" deadbeef; then exit 1; fi
@@ -65,12 +65,12 @@ if bash src/install.sh "$version" 0000000000000000000000000000000000000000; then
 test -f "$app/custom"
 if bash src/install.sh v0; then exit 1; fi
 test -f "$app/custom"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.008"/' src/reshala.sh
+bash src/install.sh v0.008
 sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.007"/' src/reshala.sh
-bash src/install.sh v0.007
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.006"/' src/reshala.sh
 if bash src/install.sh; then exit 1; fi
-grep -Fxq 'readonly VERSION="v0.007"' "$app/reshala.sh"
-sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.007"/' src/reshala.sh
+grep -Fxq 'readonly VERSION="v0.008"' "$app/reshala.sh"
+sed -i 's/^readonly VERSION=.*/readonly VERSION="v0.008"/' src/reshala.sh
 echo unchanged > "$app/custom"
 # Fail the last rename and check rollback.
 mv() {
@@ -88,9 +88,9 @@ test "$(stat -c %a "$conf")" = 600
     source "$conf"
     [[ $INSTALLER_URL_RAW == https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh ]]
     source "$app/modules/core/self_update.sh"
-    VERSION=v0.006
-    remote=v0.007
-    version=v0.007
+    VERSION=v0.007
+    remote=v0.008
+    version=v0.008
     curl() {
         case "${!#}" in
             https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/reshala.sh\?cb=*) sed "s/$version/$remote/g" "$app/reshala.sh" ;;

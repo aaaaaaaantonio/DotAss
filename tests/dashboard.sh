@@ -97,3 +97,32 @@ echo 'PASS: cache, retry, widgets, menu refresh and exit'
     if grep -Eq 'Серверы Skynet|Подключения по SSH' agent; then exit 1; fi
 )
 echo 'PASS: layout, help, uppercase Q, monochrome and Skynet'
+
+(
+    log(){ :; }
+    wait_for_enter(){ :; }
+    curl(){
+        case "${!#}" in
+            https://api.github.com/*) echo api >> "$tmp/api"; printf '%040d' 1 ;;
+            */0000000000000000000000000000000000000001/reshala.sh)
+                sed "s/$VERSION/$release/g" reshala.sh ;;
+            *) return 28 ;;
+        esac
+    }
+    if run_module core/self_update check_for_updates; then exit 1; fi
+    [[ -n $UPDATE_ERROR && $UPDATE_AVAILABLE == 0 ]]
+    release=$VERSION
+    ( show_main_menu ) > current <<< $'U\nq'
+    grep -Fq '[U]  Повторить проверку' current
+    grep -q 'новых версий нет' current
+    grep -Fq '[U]  Проверить обновления' current
+    release=v9.999
+    ( show_main_menu ) > newer <<< $'u\nn\nq'
+    grep -Fq '[U]  Обновить DotAss до v9.999' newer
+    [[ $(wc -l < "$tmp/api") == 2 ]]
+    curl(){ return 28; }
+    ( show_main_menu ) > failure <<< $'U\nq'
+    grep -q 'api.github.com' failure
+    if grep -q 'новых версий нет' failure; then exit 1; fi
+)
+echo 'PASS: manual U after timeout, current, newer, cancel and API failure'

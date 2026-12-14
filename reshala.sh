@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.006                                     == #
+# ==      DotAss v0.007                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -27,7 +27,7 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.006"
+readonly VERSION="v0.007"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -129,13 +129,17 @@ show_main_menu() {
         _ui_rule
         if [[ ${UPDATE_AVAILABLE:-0} == 1 ]]; then
             printf_menu_option U "Обновить DotAss до $LATEST_VERSION" "$C_GREEN"
+        elif [[ -n ${UPDATE_ERROR:-} ]]; then
+            printf_menu_option U "Повторить проверку обновлений" "$C_YELLOW"
+        else
+            printf_menu_option U "Проверить обновления DotAss"
         fi
         if (( pending_mig > 0 )); then
             printf_menu_option M "Исправления безопасности · $pending_mig" "$C_YELLOW"
         fi
         local quit="Выход"
         [[ ${SKYNET_MODE:-0} == 1 ]] && quit="К флоту"
-        printf '  %b[R]%b Обновить   %b[?]%b Справка' "$C_CYAN" "$C_RESET" "$C_CYAN" "$C_RESET"
+        printf '  %b[R]%b Метрики   %b[?]%b Справка' "$C_CYAN" "$C_RESET" "$C_CYAN" "$C_RESET"
         if (( UI_WIDTH < 68 )); then printf '\n  '; else printf '   '; fi
         printf '%b[Q]%b %s   %b[D] Удалить DotAss%b\n' "$C_CYAN" "$C_RESET" "$quit" "$C_RED" "$C_RESET"
 
@@ -183,7 +187,11 @@ show_main_menu() {
                     fi
                     ;;
                 u|U)
-                    if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
+                    info "Проверяю обновления DotAss…"
+                    if ! run_module core/self_update check_for_updates manual; then
+                        warn "${UPDATE_ERROR:-Ошибка проверки обновлений.}"
+                        wait_for_enter
+                    elif [[ $UPDATE_AVAILABLE == 1 ]]; then
                         clear
                         menu_header "Обновление DotAss"
                         print_key_value "Версия" "$VERSION → $LATEST_VERSION" 9
@@ -191,9 +199,10 @@ show_main_menu() {
                         print_key_value "Коммит" "${LATEST_SHA:-}" 9
                         _ui_rule
                         ask_yes_no "Установить обновление?" n || continue
-                        run_module core/self_update run_update
+                        run_module core/self_update run_update || wait_for_enter
                     else
-                        printf_error "Нет такого пункта."
+                        info "Для DotAss $VERSION новых версий нет."
+                        wait_for_enter
                     fi
                     ;;
                 q|Q)
@@ -233,7 +242,7 @@ main() {
     fi
 
     log "Запуск фреймворка DotAss ${VERSION}"
-    run_module core/self_update check_for_updates
+    run_module core/self_update check_for_updates || log "[ОБНОВЛЕНИЕ] ${UPDATE_ERROR:-Ошибка проверки}"
 
     # Автоматическое восстановление конфига и сертификатов Bedolaga при запуске / после обновлений
     if [[ -f "${SCRIPT_DIR}/modules/vpn_gateway/menu.sh" ]]; then
