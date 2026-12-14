@@ -70,3 +70,25 @@ safe_read(){ read -r answer; echo "$answer"; }
 [[ $(wc -l < checks) == 2 && $(wc -l < requests) == 4 ]]
 grep -q 'До встречи!' session
 echo 'PASS: cache, retry, widgets, menu refresh and exit'
+
+# Keyboard navigation, explicit monochrome mode, layout changes and remote mode.
+(
+    export NO_COLOR=1 COLUMNS=80
+    source modules/core/common.sh
+    HOSTNAME=demo-node
+    run_module ui/dashboard show > wide || exit 1
+    render_menu_items main >> wide
+    grep -q '\[0\].*\[6\]' wide
+    if grep -qE '%%|\x1b' wide || grep -q $'\e' wide; then exit 1; fi
+    COLUMNS=40
+    run_module ui/dashboard show > narrow || exit 1
+    render_menu_items main >> narrow
+    grep -q '192.0.2.1' narrow
+    if grep -q '\[0\].*\[6\]' narrow; then exit 1; fi
+    SKYNET_MODE=1
+    ( show_main_menu ) > agent <<< $'?\n\nQ'
+    grep -q 'Справка по командам' agent
+    grep -q 'К флоту' agent
+    if grep -q 'Серверы Skynet' agent; then exit 1; fi
+)
+echo 'PASS: layout, help, uppercase Q, monochrome and Skynet'

@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.004                                     == #
+# ==      DotAss v0.005                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -8,7 +8,7 @@
 #
 # @menu.manifest
 #
-# @item( main | d | 🗑️  Удалить DotAss | _reshala_uninstall_wrapper | 90 | 90 | Удаляет все файлы и конфигурацию DotAss. )
+# @item( main | d | Удалить DotAss | _reshala_uninstall_wrapper | 90 | 90 | Удаление программы, журнала и базы Skynet с подтверждением. )
 #
 
 set -uo pipefail
@@ -27,7 +27,7 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.004"
+readonly VERSION="v0.005"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -120,54 +120,32 @@ show_main_menu() {
     while true; do
         run_module ui/dashboard show || printf_error "Не удалось обновить панель DotAss."
         
-        if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
-            printf_critical_warning "ДОСТУПНО ОБНОВЛЕНИЕ! ${VERSION} -> ${LATEST_VERSION}"
-        fi
-
-        # Проверка критических миграций (Professional Docker Fix и др.)
+        render_menu_items main
         local pending_mig=0
         if declare -F get_pending_migrations_count >/dev/null; then
             pending_mig=$(get_pending_migrations_count) || pending_mig=0
             [[ $pending_mig =~ ^[0-9]+$ ]] || pending_mig=0
-            if [[ $pending_mig -gt 0 ]]; then
-                printf_critical_warning "🔥 ЕСТЬ КРИТИЧЕСКИЕ ОБНОВЛЕНИЯ БЕЗОПАСНОСТИ ($pending_mig)!"
-            fi
         fi
-        
-        printf "\n%s\n\n" "Чё делать будем, босс?"
-        
-        # 1. Рендерим все пункты меню из 'main'
-        render_menu_items "main"
-
-        echo ""
-
-        # 3. Обрабатываем специальные, контекстно-зависимые пункты
-        if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
-            printf_menu_option "u" "‼️ ОБНОВИТЬ DotAss ‼️" "${C_BOLD}${C_YELLOW}"
+        _ui_rule
+        if [[ ${UPDATE_AVAILABLE:-0} == 1 ]]; then
+            printf_menu_option U "Обновить DotAss до $LATEST_VERSION" "$C_GREEN"
         fi
-
-        printf_menu_option "r" "Обновить показатели панели" "${C_CYAN}"
-
-        # Пункт меню для миграций (динамический)
         if (( pending_mig > 0 )); then
-            printf_menu_option "m" "🚀 ПРИМЕНИТЬ КРИТИЧЕСКИЕ ПАТЧИ 🚀" "${C_BOLD}${C_RED}"
+            printf_menu_option M "Исправления безопасности · $pending_mig" "$C_YELLOW"
         fi
-        
-        if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
-            printf_menu_option "q" "🔙 ВЕРНУТЬСЯ В ЦУП" "${C_CYAN}"
-        else
-            printf_menu_option "q" "🚪 Выйти из DotAss" "${C_CYAN}"
-        fi
-
-        print_separator "-" 60
+        local quit="Выход"
+        [[ ${SKYNET_MODE:-0} == 1 ]] && quit="К флоту"
+        printf '  %b[R]%b Обновить   %b[?]%b Справка' "$C_CYAN" "$C_RESET" "$C_CYAN" "$C_RESET"
+        if (( UI_WIDTH < 68 )); then printf '\n  '; else printf '   '; fi
+        printf '%b[Q]%b %s   %b[D] Удалить DotAss%b\n' "$C_CYAN" "$C_RESET" "$quit" "$C_RED" "$C_RESET"
 
         local choice
-        choice=$(safe_read "Выбери действие") || {
-            _LAST_CTRLC_SIGNALED=0;
-            printf "\r\033[K%b" "${C_RED}🛑 Жми [q], чтобы выйти из главного меню!${C_RESET}\n";
-            continue;
+        choice=$(safe_read "  › Команда") || {
+            [[ -t 0 ]] || return 0
+            continue
         }
-        
+        choice=${choice,,}
+
         # --- ОБРАБОТЧИК НАЖАТИЙ ---
         local action
         # Сначала ищем действие в основных пунктах
@@ -185,6 +163,14 @@ show_main_menu() {
         else
             # Если действие не найдено в манифестах, проверяем специальные случаи
             case "$choice" in
+                "?")
+                    clear
+                    menu_header "Справка по командам"
+                    render_menu_items main help
+                    printf_menu_option R "Обновить показатели сервера"
+                    printf_menu_option Q "Закрыть меню"
+                    wait_for_enter
+                    ;;
                 r|R)
                     DASHBOARD_CACHE_TS=0
                     DASHBOARD_NET_NEXT=0
@@ -198,91 +184,13 @@ show_main_menu() {
                     ;;
                 u|U)
                     if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
-                        if [[ -n "${LATEST_COMMIT_MESSAGE:-}" ]]; then
-                            clear
-                            local CW=54   # ширина текста в символах (НЕ байтах)
-                            local BW=58   # внутренняя ширина рамки (CW + 4 для отступов)
-                            local _leq; _leq=$(printf '═%.0s' $(seq 1 $BW))
-                            local _ldsh; _ldsh=$(printf '─%.0s' $(seq 1 $BW))
-
-                            # Печатает строку внутри рамки с правильным правым бордером
-                            _bbox() {
-                                local color="${1}" text="${2:-}"
-                                # Обрезаем до CW символов если длиннее
-                                if [[ ${#text} -gt $CW ]]; then text="${text:0:$CW}"; fi
-                                local rpad=$(( BW - ${#text} - 2 ))
-                                printf "  ${C_CYAN}║${C_RESET}  ${color}%s${C_RESET}%${rpad}s${C_CYAN}║${C_RESET}\n" "$text" ""
-                            }
-
-                            # UTF-8 перенос слов — bash ${#var} считает символы, не байты
-                            _bwrap() {
-                                local color="${1}" indent="${2}" text="${3}"
-                                local -a words; read -ra words <<< "$text"
-                                local line="$indent"
-                                for word in "${words[@]}"; do
-                                    local cand="${line}${line:+ }${word}"
-                                    if [[ ${#cand} -le $CW ]]; then
-                                        line="$cand"
-                                    else
-                                        _bbox "$color" "$line"
-                                        line="${indent}${word}"
-                                    fi
-                                done
-                                [[ -n "$line" ]] && _bbox "$color" "$line"
-                            }
-
-                            echo ""
-                            echo -e "  ${C_CYAN}╔${_leq}╗${C_RESET}"
-                            _bbox "${C_YELLOW}${C_BOLD}" "⚡  ИСТОЧНИК ОБНОВЛЕНИЯ ${LATEST_VERSION}"
-                            echo -e "  ${C_CYAN}╠${_ldsh}╣${C_RESET}"
-                            _bbox "" ""
-
-                            local _skip_first=1
-                            while IFS= read -r raw_line; do
-                                # Первая строка (subject коммита) — показываем как подзаголовок
-                                if [[ $_skip_first -eq 1 ]]; then
-                                    _skip_first=0
-                                    _bwrap "${C_WHITE}${C_BOLD}" "" "$raw_line"
-                                    continue
-                                fi
-
-                                # Пустая строка
-                                if [[ -z "${raw_line// /}" ]]; then
-                                    _bbox "" ""
-                                    continue
-                                fi
-
-                                # Строки-разделители (━━━ ═══ ───) → рамочный делитель
-                                local _stripped; _stripped=$(echo "$raw_line" | tr -d '━─═ \t')
-                                if [[ -z "$_stripped" ]]; then
-                                    echo -e "  ${C_CYAN}╠${_ldsh}╣${C_RESET}"
-                                    continue
-                                fi
-
-                                # Заголовок секции с эмодзи
-                                if [[ "$raw_line" =~ ^[[:space:]]*(🚀|🔧|🐛|✨|🛠|💡|⚡|🔒|🧹|📦|🗑️|♻️|🌐|💾|🎯|🆕|⚙️|🔥|✅|📋|🏎️|🛡️|🔍|🗑|🌐|⚠️) ]]; then
-                                    _bwrap "${C_CYAN}${C_BOLD}" "" "${raw_line#"${raw_line%%[! ]*}"}"
-                                    continue
-                                fi
-
-                                # Строки с отступом (sub-items, имена файлов)
-                                if [[ "$raw_line" =~ ^[[:space:]]+ ]]; then
-                                    _bwrap "${C_GRAY}" "  " "${raw_line#"${raw_line%%[! ]*}"}"
-                                    continue
-                                fi
-
-                                # Обычный текст — перенос слов с учётом Unicode
-                                _bwrap "${C_WHITE}" "" "$raw_line"
-
-                            done <<< "$LATEST_COMMIT_MESSAGE"
-
-                            _bbox "" ""
-                            echo -e "  ${C_CYAN}╚${_leq}╝${C_RESET}"
-                            echo ""
-                            echo -e "  👇 Нажми ${C_BOLD}[Enter]${C_RESET}, чтобы подтвердить и начать обновление..."
-                            read -r _
-                        fi
-
+                        clear
+                        menu_header "Обновление DotAss"
+                        print_key_value "Версия" "$VERSION → $LATEST_VERSION" 9
+                        print_key_value "Источник" "$REPO_OWNER/$REPO_NAME" 9
+                        print_key_value "Коммит" "${LATEST_SHA:-}" 9
+                        _ui_rule
+                        ask_yes_no "Установить обновление?" n || continue
                         run_module core/self_update run_update
                     else
                         printf_error "Нет такого пункта."

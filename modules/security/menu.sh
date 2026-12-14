@@ -3,7 +3,7 @@
 # menu.sh - Главное меню модуля Безопасности
 #
 # @menu.manifest
-# @item( main | 1 | 🛡️ Безопасность ${C_GREEN}(Firewall, Fail2Ban и др.)${C_RESET} | show_security_menu | 0 | 0 | Управление защитой локального сервера. )
+# @item( main | 1 | Безопасность | show_security_menu | 0 | 0 | Брандмауэр, доступ по SSH и Fail2Ban. )
 #
 
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1

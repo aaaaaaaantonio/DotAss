@@ -24,10 +24,9 @@ _get_virt_type() {
     local result=""
 
     case "$virt_type_clean" in
-        kvm|qemu) result="KVM (Честное железо)" ;;
-        lxc|openvz) result="Container (${virt_type_clean^}) - ⚠️ Хуйня в контейнере (Беги отсюда)" ;; 
-        none) result="Физический сервер (Дед)" ;;
-        *) result="${virt_type_clean^}" ;;
+        none) result="Физический сервер" ;;
+        unknown) result="Тип неизвестен" ;;
+        *) result="${virt_type_clean^^}" ;;
     esac
     echo "$result" | tr -d '\n' | xargs # Ensure final output is single line
 }
@@ -47,7 +46,7 @@ _dotass_network_info() {
 _get_active_users() { who | cut -d' ' -f1 | sort -u | wc -l; }
 _get_ping_google() {
     local p; p=$(ping -c 1 -W 1 8.8.8.8 2>/dev/null | grep 'time=' | awk -F'time=' '{print $2}' | cut -d' ' -f1)
-    [[ -z "$p" ]] && echo "OFFLINE ❌" || echo "${p} ms ⚡"
+    [[ -z "$p" ]] && echo "нет ответа" || echo "${p} мс"
 }
 
 _get_cpu_info_clean() {
@@ -57,7 +56,7 @@ _get_cpu_info_clean() {
 }
 
 _draw_bar() {
-    local perc=$1; local size=10
+    local perc=$1; local size=$(( UI_WIDTH >= 68 ? 18 : (UI_WIDTH < 46 ? 5 : 10) ))
     local bar_perc=$perc; [[ "$bar_perc" -gt 100 ]] && bar_perc=100
     local color="${C_GREEN}"; [[ "$perc" -ge 70 ]] && color="${C_YELLOW}"; [[ "$perc" -ge 90 ]] && color="${C_RED}"
     # Use the new helper to get the bar string
@@ -82,7 +81,7 @@ _get_cpu_load_visual() {
             printf "%.0f", p;
         }')
         local bar; bar=$(_draw_bar "$perc")
-        echo "$bar (${perc}% / ${cores} vCore)"
+        echo "$bar  ${cores} vCPU"
         return
     fi
 
@@ -123,7 +122,7 @@ _get_cpu_load_visual() {
     if [[ "$perc" -gt 100 ]]; then perc=100; fi
 
     local bar; bar=$(_draw_bar "$perc")
-    echo "$bar (${perc}% / ${cores} vCore)"
+    echo "$bar  ${cores} vCPU"
 }
 
 _get_ram_visual() {
@@ -140,7 +139,7 @@ _get_ram_visual() {
     else
         used_str="${ram_used}M"; total_str="${ram_total}M"
     fi
-    echo "$bar ($used_str / $total_str)"
+    echo "$bar  $used_str / $total_str"
 }
 
 _get_disk_visual() {
@@ -151,7 +150,7 @@ _get_disk_visual() {
     local usage_stats; usage_stats=$(df -h / | awk 'NR==2 {print $3 "/" $2}')
     local perc_str; perc_str=$(df / | awk 'NR==2 {print $5}' | tr -d '%')
     local bar; bar=$(_draw_bar "$perc_str")
-    echo "$disk_type|$bar ($usage_stats)"
+    echo "$disk_type|$bar  $usage_stats"
 }
 
 _get_port_speed() {
@@ -214,8 +213,31 @@ _dotass_refresh_widget() (
     timeout 20 bash "$widget" > "$temp" && [[ -s "$temp" ]] && mv -f "$temp" "$cache"
 )
 
+# Wrap plain data separately from styled labels. Keep terminal escapes out of metrics.
+_dashboard_field() {
+    local label=$1 text=$2 width=$((UI_WIDTH - 14)) part head
+    (( width > 0 )) || width=12
+    text=${text//[[:cntrl:]]/ }
+    printf '  %b%s%b%*s' "$C_GRAY" "$label" "$C_RESET" "$((11 - ${#label}))" ''
+    while (( ${#text} > width )); do
+        part=${text:0:width}
+        head=${part% *}
+        [[ -n $head ]] || head=$part
+        printf '%s\n             ' "$head"
+        text=${text:${#head}}
+        text=${text# }
+        text=${text#· }
+    done
+    printf '%s\n' "$text"
+}
+
 show() {
-    clear
+    [[ -t 1 && ${TERM:-dumb} != dumb ]] && clear
+    _ui_resize
+    if [[ ${DASHBOARD_WIDTH:-0} != "$UI_WIDTH" ]]; then
+        DASHBOARD_WIDTH=$UI_WIDTH
+        DASHBOARD_CACHE_TS=0
+    fi
     local factor=1 profile=normal capacity_display="" enabled_widgets="" key value
     # Refresh the three live settings in a single pass, without sourcing shell code.
     while IFS='=' read -r key value; do
@@ -236,15 +258,6 @@ show() {
     # Overlap the bounded network request with local CPU sampling.
     if (( SECONDS >= DASHBOARD_NET_NEXT )); then
         exec {net_fd}< <(_dotass_network_info)
-    fi
-
-    # Минимальная ширина колонки для лейблов виджетов.
-    # Фактическая ширина будет = max(минимум, максимальный лейбл среди активных виджетов).
-    local min_label_width="${DASHBOARD_LABEL_WIDTH:-16}"
-    # Оставляем только цифры в начале, остальное отбрасываем
-    min_label_width="${min_label_width%%[^0-9]*}"
-    if [[ -z "$min_label_width" ]]; then
-        min_label_width=16
     fi
 
     # Обновляем картину мира Remnawave/бота перед отрисовкой панели
@@ -302,134 +315,57 @@ show() {
     IFS="|" read -r disk_type disk_viz <<< "$DASHBOARD_CACHE_DISKRAW"
     local port_speed="$DASHBOARD_PORT_SPEED"
 
-    # --- Заголовок ---
-    if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
-        menu_header "👁️  ПОДКЛЮЧЕН ЧЕРЕЗ SKYNET (УДАЛЕННОЕ УПРАВЛЕНИЕ) 👁️" 64 "${C_RED}"
-        print_vertical_line
-        print_key_value "Агент DotAss" "${VERSION}" "$min_label_width"
-        print_vertical_line
+    local mode="Локально" accent=$C_CYAN
+    if [[ ${SKYNET_MODE:-0} == 1 ]]; then
+        mode="Skynet · удалённо"
+        accent=$C_YELLOW
+    fi
+    local host="${HOSTNAME:-localhost}"
+    printf '  %b◆ DotAss%b  %b%s%b  %b%s%b' "$C_CYAN$C_BOLD" "$C_RESET" "$C_GRAY" "$VERSION" "$C_RESET" "$accent" "$mode" "$C_RESET"
+    if (( UI_WIDTH < 68 )); then printf '\n '; fi
+    printf '  %b%s%b\n' "$C_WHITE" "${host:0:32}" "$C_RESET"
+    _ui_rule
+    local system="$os_ver · $kernel · $virt"
+    local online="$uptime · пользователей: $users_online"
+    local network="$ip_addr · $location · $ping${port_speed:+ · $port_speed}"
+    _dashboard_field "Система" "$system"
+    _dashboard_field "В работе" "$online"
+    _dashboard_field "Сеть" "$network"
+    _dashboard_field "Провайдер" "$hoster_info"
+    if (( UI_WIDTH < 68 )); then
+        _dashboard_field "Процессор" "$cpu_info"
     else
-        menu_header "🧠 ИНСТРУМЕНТ «DotAss» ${VERSION}" 62 "${C_CYAN}"
-        print_vertical_line
+        printf '  %bРЕСУРСЫ%b    %b%s%b\n' "$C_CYAN$C_BOLD" "$C_RESET" "$C_GRAY" "$cpu_info" "$C_RESET"
     fi
+    print_key_value "CPU" "$cpu_load_viz" 9
+    print_key_value "RAM" "$ram_viz" 9
+    print_key_value "Диск /" "$disk_viz" 9
 
-    # --- Секция "Система" (жёсткое выравнивание, как в Primer/install_reshala.sh) ---
-    print_section_title "СИСТЕМА"
-    print_key_value "ОС / Ядро" "$os_ver ($kernel)" "$min_label_width"
-    print_key_value "Аптайм" "$uptime (Юзеров: $users_online)" "$min_label_width"
-    print_key_value "Виртуалка" "${C_CYAN}$virt${C_RESET}" "$min_label_width"
-    print_key_value "IP Адрес" "${C_YELLOW}$ip_addr${C_RESET} ($ping) [${C_CYAN}$location${C_RESET}]" "$min_label_width"
-    print_key_value "Хостер" "${C_CYAN}$hoster_info${C_RESET}" "$min_label_width"
-    
-    print_vertical_line
-
-    # --- Секция "ЖЕЛЕЗО" ---
-    print_section_title "ЖЕЛЕЗО"
-    print_key_value "CPU Модель" "$cpu_info" "$min_label_width"
-    print_key_value "Загрузка CPU" "$cpu_load_viz" "$min_label_width"
-    print_key_value "Память (RAM)" "$ram_viz" "$min_label_width"
-    print_key_value "Диск ($disk_type)" "$disk_viz" "$min_label_width"
- 
-    print_vertical_line
-    
-    # --- Секция "Статус" ---
-    print_section_title "STATUS"
- 
-    # Нормализуем отображение версий, чтобы не было "vlatest(... )" и прочего трэша
-    local panel_ver_pretty="" node_ver_pretty="" bot_ver_pretty=""
-    if [[ -n "$PANEL_VERSION" ]]; then
-        if [[ "$PANEL_VERSION" == latest* ]]; then
-            panel_ver_pretty="$PANEL_VERSION"
-        else
-            panel_ver_pretty="v${PANEL_VERSION}"
-        fi
-    fi
-    if [[ -n "$NODE_VERSION" ]]; then
-        if [[ "$NODE_VERSION" == latest* ]]; then
-            node_ver_pretty="$NODE_VERSION"
-        else
-            node_ver_pretty="v${NODE_VERSION}"
-        fi
-    fi
-    if [[ -n "$BOT_VERSION" ]]; then
-        if [[ "$BOT_VERSION" == latest* ]]; then
-            bot_ver_pretty="$BOT_VERSION"
-        else
-            bot_ver_pretty="v${BOT_VERSION}"
-        fi
-    fi
-    local sub_ver_pretty=""
-    if [[ -n "${SUBPAGE_VERSION:-}" ]]; then
-        if [[ "$SUBPAGE_VERSION" == latest* ]]; then
-            sub_ver_pretty="$SUBPAGE_VERSION"
-        else
-            sub_ver_pretty="v${SUBPAGE_VERSION}"
-        fi
-    fi
-
-    # Remnawave / Нода / Бот (данные даёт state_scanner)
+    local services=""
     case "$SERVER_TYPE" in
-        "Панель и Нода")
-            print_key_value "Remnawave" "${C_GREEN}🔥 COMBO (Панель + Нода)${C_RESET}" "$min_label_width"
-            print_key_value "Версии" "P: ${panel_ver_pretty:-?} | N: ${node_ver_pretty:-?}" "$min_label_width"
-            ;;
-        "Панель, Нода и Sub-page")
-            print_key_value "Версии" "P: ${panel_ver_pretty:-?} | N: ${node_ver_pretty:-?} | S: ${sub_ver_pretty:-?}" "$min_label_width"
-            ;;
-        "Панель + Sub-page")
-            print_key_value "Remnawave" "${C_GREEN}Панель (${panel_ver_pretty:-?}) + Sub-page (${sub_ver_pretty:-?})${C_RESET}" "$min_label_width"
-            ;;
-        "Панель")
-            print_key_value "Remnawave" "${C_GREEN}Панель управления${C_RESET} (${panel_ver_pretty:-unknown})" "$min_label_width"
-            ;;
-        "Нода")
-            print_key_value "Remnawave" "${C_GREEN}Боевая Нода${C_RESET} (${node_ver_pretty:-unknown})" "$min_label_width"
-            ;;
-        "Sub-page и Нода")
-            print_key_value "Remnawave" "${C_CYAN}Sub-page (${sub_ver_pretty:-?}) + Нода (${node_ver_pretty:-?})${C_RESET}" "$min_label_width"
-            ;;
-        "Sub-page подписки")
-            print_key_value "Remnawave" "${C_CYAN}Страница подписки (Sub-page)${C_RESET} (${sub_ver_pretty:-unknown})" "$min_label_width"
-            ;;
-        "Сервак не целка")
-            print_key_value "Remnawave" "${C_RED}НЕ НАЙДЕНО / СТОРОННИЙ СОФТ${C_RESET}" "$min_label_width"
-            ;;
-        *)
-            print_key_value "Remnawave" "Не установлена" "$min_label_width"
-            ;;
+        *Панель*) services="Панель ${PANEL_VERSION:-—}" ;;
     esac
-
-    if [ "${BOT_DETECTED:-0}" -eq 1 ]; then
-        print_key_value "Bedolaga" "${C_CYAN}АКТИВЕН${C_RESET} (${bot_ver_pretty:-unknown})" "$min_label_width"
+    case "$SERVER_TYPE" in
+        *Нода*) services+="${services:+ · }Узел ${NODE_VERSION:-—}" ;;
+    esac
+    case "$SERVER_TYPE" in
+        *Sub-page*) services+="${services:+ · }Sub-page ${SUBPAGE_VERSION:-—}" ;;
+    esac
+    if [[ ${BOT_DETECTED:-0} == 1 ]]; then
+        services+="${services:+ · }Bedolaga ${BOT_VERSION:-—}"
     fi
-
-    if [[ "$WEB_SERVER" != "Не определён" ]]; then
-        print_key_value "Web-Server" "${C_CYAN}$WEB_SERVER${C_RESET}" "$min_label_width"
+    if [[ $WEB_SERVER != "Не определён" ]]; then
+        services+="${services:+ · }$WEB_SERVER"
     fi
-
-    if [[ -n "$port_speed" ]]; then
-        print_key_value "Канал (Link)" "${C_BOLD}$port_speed${C_RESET}" "$min_label_width"
-    fi
-
-    # === ИЗМЕНЕНИЕ: Порядок отображения изменен ===
+    _dashboard_field "Сервисы" "${services:-Remnawave не обнаружена}"
     if [[ -n "$capacity_display" ]]; then
-        print_key_value "Вместимость юзеров" "${C_GREEN}$capacity_display${C_RESET}" "$min_label_width"
-    else
-        local maintenance_key; maintenance_key=$(get_key_for_menu_action "show_maintenance_menu" "main")
-        print_key_value "Вместимость юзеров" "${C_YELLOW}Газуй в спидтест (меню [${maintenance_key}])${C_RESET}" "$min_label_width"
+        _dashboard_field "Ёмкость" "$capacity_display"
     fi
-
     local shaper_status; shaper_status=$(_get_traffic_limiter_status_string)
     if [[ -n "$shaper_status" ]]; then
-        print_key_value "Шейпер трафика" "${C_GREEN}$shaper_status${C_RESET}" "$min_label_width"
+        _dashboard_field "Лимиты" "$shaper_status"
     fi
-    # === КОНЕЦ ИЗМЕНЕНИЯ ===
 
-    print_vertical_line
-
-    # ======================================================= #
-    # === НОВЫЙ БЛОК: ДИНАМИЧЕСКИЕ ВИДЖЕТЫ С ПЕРЕКЛЮЧАТЕЛЕМ = #
-    # ======================================================= #
     local WIDGETS_DIR="${SCRIPT_DIR}/plugins/dashboard_widgets"
     # Получаем список ВКЛЮЧЕННЫХ виджетов из конфига
 
@@ -439,7 +375,6 @@ show() {
         # Сначала собираем все строки виджетов, чтобы вычислить максимальную ширину лейбла
         local -a widget_labels=()
         local -a widget_values=()
-        local max_label_len=0
         
         # Проходим по всем файлам в папке виджетов (не требуем +x, запускаем через bash)
         for widget_file in "$WIDGETS_DIR"/*.sh; do
@@ -496,9 +431,6 @@ show() {
                         widget_labels+=("$label")
                         widget_values+=("$value")
 
-                        if (( ${#label} > max_label_len )); then
-                            max_label_len=${#label}
-                        fi
                     done <<< "$widget_output"
                 fi
             fi
@@ -506,20 +438,18 @@ show() {
 
         # Если есть хоть один виджет/строка — отрисовываем блок с автоподбором ширины
         if [ $has_visible_widgets -eq 1 ] && [ ${#widget_labels[@]} -gt 0 ]; then
-print_vertical_line
-            print_section_title "WIDGETS"
-
-            local effective_width=$max_label_len
-            if (( effective_width < min_label_width )); then
-                effective_width=$min_label_width
-            fi
+            if (( ${#widget_labels[@]} > 1 )); then print_section_title "ВИДЖЕТЫ"; fi
 
             local idx
             for idx in "${!widget_labels[@]}"; do
                 local label="${widget_labels[$idx]}"
                 local value="${widget_values[$idx]}"
 
-                print_key_value "$label" "${C_CYAN}$value${C_RESET}" "$effective_width"
+                if (( ${#label} <= 9 )); then
+                    _dashboard_field "$label" "$value"
+                else
+                    _dashboard_field "Виджет" "$label · $value"
+                fi
             done
         fi
     fi

@@ -134,6 +134,36 @@ _scan_and_build_menu_cache() {
 #
 # Отрисовывает меню для указанного родителя.
 #
+_dotass_navigation() {
+    local id key label col=0 width=$(( (UI_WIDTH - 4) / 2 ))
+    local -a entries=()
+    for id in "$@"; do
+        id=${id#*:*:}
+        key=${_MENU_ITEMS_KEY[$id]}
+        [[ $key == d ]] && continue
+        [[ $key == 0 && ${SKYNET_MODE:-0} == 1 ]] && continue
+        entries+=("$id")
+    done
+    local rows=${#entries[@]} columns=1 i j pad
+    if (( UI_WIDTH >= 68 )); then columns=2; rows=$(( (rows+1)/2 )); fi
+    print_section_title "УПРАВЛЕНИЕ"
+    for ((i=0; i<rows; i++)); do
+        for ((col=0; col<columns; col++)); do
+            j=$((i + col * rows))
+            (( j < ${#entries[@]} )) || break
+            id=${entries[j]}
+            key=${_MENU_ITEMS_KEY[$id]}
+            label=${_MENU_ITEMS_TITLE[$id]}
+            printf '  %b[%s]%b  %s' "$C_CYAN$C_BOLD" "${key^^}" "$C_RESET" "$label"
+            if (( col == 0 && columns == 2 && i+rows < ${#entries[@]} )); then
+                pad=$((width - 7 - ${#label}))
+                printf '%*s' "$((pad > 0 ? pad : 1))" ''
+            fi
+        done
+        printf '\n'
+    done
+}
+
 render_menu_items() {
     local parent_id="$1"
 
@@ -152,8 +182,14 @@ render_menu_items() {
     done
 
     # Сортируем: сначала по номеру группы, потом по номеру порядка
-    IFS=$'\n' sorted_items=($(sort -t: -k1,1n -k2,2n <<<"${items_to_render[*]}"))
-    unset IFS
+    (( ${#items_to_render[@]} )) || return 0
+    local -a sorted_items
+    local sorted_id
+    mapfile -t sorted_items < <(printf '%s\n' "${items_to_render[@]}" | LC_ALL=C sort -t: -k1,1n -k2,2n)
+    if [[ $parent_id == main && ${2:-} != help ]]; then
+        _dotass_navigation "${sorted_items[@]}"
+        return
+    fi
 
     local prev_group_id=""
     # Перебираем отсортированные ID и выводим меню

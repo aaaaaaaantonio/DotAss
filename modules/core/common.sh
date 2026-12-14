@@ -18,29 +18,39 @@ C_RESET='\033[0m'; C_RED='\033[0;31m'; C_GREEN='\033[0;32m';
 C_YELLOW='\033[1;33m'; C_CYAN='\033[0;36m'; C_BLUE='\033[0;94m'; C_BOLD='\033[1m';
 C_GRAY='\033[0;90m'; C_WHITE='\033[1;37m'; C_MAGENTA='\033[0;35m';
 
-# Универсальный хедер для меню
+# DotAss terminal palette. Keep escape sequences compatible with echo -e.
+if [[ -n ${NO_COLOR:-} || ${TERM:-} == dumb || ! -t 1 ]]; then
+    C_RESET= C_RED= C_GREEN= C_YELLOW= C_CYAN= C_BLUE= C_BOLD= C_GRAY= C_WHITE= C_MAGENTA=
+elif [[ ${TERM:-} == *256color* || ${COLORTERM:-} == truecolor ]]; then
+    C_CYAN='\033[38;5;80m'; C_GRAY='\033[38;5;246m'; C_WHITE='\033[1;39m'
+    C_GREEN='\033[38;5;78m'; C_YELLOW='\033[38;5;221m'; C_RED='\033[38;5;203m'
+fi
+
+_ui_resize() {
+    local cols=${COLUMNS:-}
+    if [[ ! $cols =~ ^[0-9]+$ ]]; then
+        cols=80
+        if [[ -t 1 ]]; then cols=$(tput cols 2>/dev/null || echo 80); fi
+    fi
+    [[ $cols =~ ^[0-9]{2,4}$ ]] || cols=80
+    UI_WIDTH=$(( cols > 100 ? 100 : (cols < 32 ? 32 : cols) ))
+}
+_ui_resize
+
+_ui_rule() {
+    local line
+    printf -v line '%*s' "$((UI_WIDTH - 4))" ''
+    printf '  %b%s%b\n' "$C_GRAY" "${line// /─}" "$C_RESET"
+}
+
 menu_header() {
-    local title="$1"
-    local width="${2:-60}"
-    local color="${3:-${C_CYAN}}"
-
-    printf "%b\n" "${color}╔$(printf '%.0s═' $(seq 1 "$width"))${C_RESET}"
-    printf "%b\n" "${color}║ ${C_WHITE}${title}${C_RESET}"
-    printf "%b\n" "${color}╚$(printf '%.0s═' $(seq 1 "$width"))${C_RESET}"
+    _ui_resize
+    printf '  %b◆ DotAss%b  /  %b%b%b\n' "$C_CYAN" "$C_RESET" "${3:-$C_WHITE}" "$1" "$C_RESET"
+    _ui_rule
 }
 
-# Универсальный футер для меню
-menu_footer() {
-    local width="${1:-60}" # New: width argument, default to 60
-    local color="${2:-${C_CYAN}}" # New: color argument, default to C_CYAN
-    printf "%b\n" "${color}╚$(printf '%.0s═' $(seq 1 "$width"))${C_RESET}"
-}
-
-# Выводит вертикальную линию (например, "║")
-print_vertical_line() {
-    local color="${1:-${C_CYAN}}" # Default color to C_CYAN
-    printf "%b\n" "${color}║${C_RESET}"
-}
+menu_footer() { _ui_rule; }
+print_vertical_line() { printf '\n'; }
 
 # --- Функции вывода ---
 printf_info() { printf "%b%b%b\n" "${C_CYAN}[i] " "$*" "${C_RESET}"; }
@@ -62,7 +72,7 @@ printf_critical_warning() { printf "\n%b‼️ %b ‼️%b\n" "${C_BOLD}${C_RED}
 printf_description() {
     local text="$1"
     debug_log "PRINT_DESC: TEXT: ${text}"
-    printf "          ↳ %b%b\n" "$*" "${C_RESET}"
+    printf "       %b%b%b\n" "$C_GRAY" "$*" "$C_RESET"
 }
 
 _get_visible_length() {
@@ -79,67 +89,37 @@ _get_visible_length() {
 
 # Универсальный разделитель
 print_separator() {
-    local char="${1:-=}" # Default to '='
-    local length="${2:-60}" # Default to 60 characters
-    printf "%b%s%b\n" "${C_GRAY}" "$(printf "%*s" "$length" "" | tr ' ' "$char")" "${C_RESET}"
+    local char="${1:--}" length="${2:-60}" line
+    (( length <= UI_WIDTH - 4 )) || length=$((UI_WIDTH - 4))
+    printf -v line '%*s' "$length" ''
+    printf '  %b%s%b\n' "$C_GRAY" "${line// /$char}" "$C_RESET"
 }
 
-# Генерирует визуальный индикатор прогресса (возвращает строку)
 get_progress_bar_string() {
-    local percentage="$1" # 0-100
-    local bar_width="${2:-20}" # Default width of the bar
-    local color="${3:-${C_GREEN}}" # Default color for filled part
-    local empty_color="${4:-${C_GRAY}}" # Default color for empty part
-
-    local filled_chars
-    local empty_chars
-    local bar_string=""
-
-    # Calculate filled and empty characters
-    filled_chars=$(( (percentage * bar_width) / 100 ))
-    empty_chars=$(( bar_width - filled_chars ))
-
-    # Build the bar string
-    bar_string="${empty_color}["
-    bar_string+="${color}"
-    for ((i=0; i<filled_chars; i++)); do bar_string+="■"; done
-    bar_string+="${empty_color}"
-    for ((i=0; i<empty_chars; i++)); do bar_string+="□"; done
-    bar_string+="] ${color}$(printf "%3s" "$percentage")%%${C_RESET}"
-    echo "$bar_string"
+    local pct=$1 width=${2:-12} color=${3:-$C_GREEN} rest=${4:-$C_GRAY}
+    local filled empty used=$((pct * width / 100))
+    printf -v filled '%*s' "$used" ''
+    printf -v empty '%*s' "$((width - used))" ''
+    printf '%s%s%s%s%s %3d%%%s' "$color" "${filled// /━}" "$rest" "${empty// /─}" "$color" "$pct" "$C_RESET"
 }
 
-# Выводит заголовок секции (например, "╠═[ СИСТЕМА ]")
 print_section_title() {
-    local title="$1"
-    printf "%b╠═[ %s ]%b\n" "${C_CYAN}" "$title" "${C_RESET}"
+    printf '  %b%s%b\n' "$C_CYAN$C_BOLD" "$1" "$C_RESET"
 }
 
-# Выводит пару ключ-значение, например, "║ CPU Модель     : Intel Xeon"
 print_key_value() {
-    local label="$1"
-    local value="$2"
-    local target_width="${3:-${DASHBOARD_LABEL_WIDTH:-15}}"
-    
-    local visible_label_len=$(_get_visible_length "$label")
-    local padding=$(( target_width - visible_label_len ))
-    
-    # Ensure padding is not negative
-    if (( padding < 0 )); then padding=0; fi
-
-    # Build the padded label string
-    local padded_label="${label}$(printf '%*s' "$padding" "")"
-
-    printf "║ %b%s:%b %b\n" "${C_GRAY}" "$padded_label" "${C_RESET}" "$value"
+    local label=$1 value=$2 width=${3:-${DASHBOARD_LABEL_WIDTH:-15}}
+    local len=${#label}
+    if [[ $label == *'\033'* || $label == *$'\e'* ]]; then
+        len=$(_get_visible_length "$label")
+    fi
+    local pad=$((width - len))
+    (( pad >= 0 )) || pad=0
+    printf '  %b%b%b%*s  %b%b\n' "$C_GRAY" "$label" "$C_RESET" "$pad" '' "$value" "$C_RESET"
 }
 
-# Выводит форматированный пункт меню: "   [KEY] LABEL"
 printf_menu_option() {
-    local key="$1"
-    local label="$2"
-    local color="${3:-${C_WHITE}}" # Default color to C_WHITE
-    debug_log "PRINT_MENU: KEY: ${key}, LABEL: ${label}"
-    printf "   %b[%s] %b%b\n" "$color" "$key" "$label" "${C_RESET}"
+    printf '  %b[%s]%b  %b%b%b\n' "$C_CYAN$C_BOLD" "$1" "$C_RESET" "${3:-}" "$2" "$C_RESET"
 }
 
 # Алиасы
@@ -242,7 +222,9 @@ safe_read() {
     fi
 
     # Более надежная очистка буфера ввода
-    while read -r -t 0; do read -r; done
+    if [[ -t 0 ]]; then
+        while read -r -t 0; do read -r || break; done
+    fi
         
     read -e -p "$prompt_full" result || return 130
     
@@ -356,7 +338,9 @@ ask_password() {
     local prompt="$1"
     local password
     # Очистка буфера
-    while read -r -t 0; do read -r; done
+    if [[ -t 0 ]]; then
+        while read -r -t 0; do read -r || break; done
+    fi
     read -s -p "$prompt" password || return 130
     echo >&2 # Перевод строки после ввода
     echo "$password"

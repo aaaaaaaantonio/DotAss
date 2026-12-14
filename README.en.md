@@ -1,6 +1,6 @@
 # DotAss
 
-[Русский](README.md) · **English** · `v0.004`
+[Русский](README.md) · **English** · `v0.005`
 
 DotAss is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
 
@@ -23,6 +23,8 @@ dotass
 ```
 
 The menu uses sudo when run by a regular user. Press **q** to quit. When an update is available, press **u** in the main menu. New installations only create the dotass command.
+
+Press **?** for the command guide. The menu switches to two columns at 68 characters. Run `sudo env NO_COLOR=1 dotass` for monochrome output.
 
 Press **R** to refresh dashboard metrics. IP, country and provider are cached for five minutes and ping for 15 seconds. If the lookup fails, DotAss keeps the previous values and retries after 30 seconds.
 

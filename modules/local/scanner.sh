@@ -8,7 +8,7 @@
 #  ( РОДИТЕЛЬ | КЛАВИША | НАЗВАНИЕ | ФУНКЦИЯ | ПОРЯДОК | ГРУППА | ОПИСАНИЕ )
 # @menu.manifest
 #
-# @item( main | 3 | 🔍 TLS Reality Scanner ${C_MAGENTA}(PRO)${C_RESET} | menu_scanner | 10 | 2 | Поиск идеальных SNI для обхода блокировок. )
+# @item( main | 3 | TLS Reality Scanner | menu_scanner | 10 | 2 | Проверка TLS и подбор SNI. )
 #
 
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
