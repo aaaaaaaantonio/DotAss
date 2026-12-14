@@ -1,7 +1,4 @@
 #!/bin/bash
-# Подключаем генератор меню, чтобы иметь доступ к его функциям и кэшу
-source "${SCRIPT_DIR}/modules/core/menu_generator.sh"
-
 # ============================================================ #
 # ==             МОДУЛЬ ИНФОРМАЦИОННОЙ ПАНЕЛИ               == #
 # ============================================================ #
@@ -34,27 +31,19 @@ _get_virt_type() {
     esac
     echo "$result" | tr -d '\n' | xargs # Ensure final output is single line
 }
-_get_public_ip() { curl -s --connect-timeout 4 -4 ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}'; }
-_get_location() {
-    local out
-    out=$(curl -s --connect-timeout 2 ipinfo.io/country 2>/dev/null || true)
-    # ipinfo в случае ошибки может вернуть JSON с Rate limit. Нас это не интересует.
-    if [[ "$out" =~ ^[A-Z]{2}$ ]]; then
-        echo "$out"
+# One response for all three fields. Never render control characters from the network.
+_dotass_network_info() {
+    local json
+    json=$(curl -4fsS --connect-timeout 2 --max-time 3 https://ipinfo.io/json 2>/dev/null) || return 1
+    if command -v jq >/dev/null; then
+        jq -er '[.ip, .country, .org] | @tsv' <<< "$json" 2>/dev/null
+    elif command -v python3 >/dev/null; then
+        python3 -c 'import json,sys; d=json.load(sys.stdin); print(*(d.get(k) or "-" for k in ("ip","country","org")),sep="\t")' <<< "$json" 2>/dev/null
     else
-        echo "??"
+        return 1
     fi
 }
-_get_hoster_info() {
-    local out
-    out=$(curl -s --connect-timeout 5 ipinfo.io/org 2>/dev/null || true)
-    # Если пришёл JSON/ошибка (Rate limit и т.п.) — не светим мусор, просто "Не определён".
-    if [[ "$out" == "" ]] || [[ "$out" == \{* ]]; then
-        echo "Не определён"
-    else
-        echo "$out"
-    fi
-}
+
 _get_active_users() { who | cut -d' ' -f1 | sort -u | wc -l; }
 _get_ping_google() {
     local p; p=$(ping -c 1 -W 1 8.8.8.8 2>/dev/null | grep 'time=' | awk -F'time=' '{print $2}' | cut -d' ' -f1)
@@ -212,63 +201,42 @@ _get_traffic_limiter_status_string() {
     echo "${status_string%; }"
 }
 
-# Кэш для сетевой информации, чтобы не долбить внешние сервисы на каждый кадр
-DASHBOARD_NET_CACHE_INITIALIZED=0
-DASHBOARD_IP_ADDR=""
-DASHBOARD_LOCATION=""
-DASHBOARD_HOSTER_INFO=""
-
-# Общий кэш метрик дашборда (легкий TTL, чтобы не дёргать систему при быстрых переходах)
 DASHBOARD_CACHE_TS=0
+DASHBOARD_NET_NEXT=0
+DASHBOARD_PING_NEXT=0
 
-# Профиль нагрузки дашборда: normal / light / ultra_light
-# Хранится в конфиге через set_config_var "DASHBOARD_LOAD_PROFILE".
-# Если не указан, используем normal.
-DASHBOARD_LOAD_PROFILE=$(get_config_var "DASHBOARD_LOAD_PROFILE")
-if [[ -z "$DASHBOARD_LOAD_PROFILE" ]]; then
-    DASHBOARD_LOAD_PROFILE="normal"
-fi
+_dotass_refresh_widget() (
+    local widget="$1" cache="$2" temp
+    exec 8>"$cache.lock" || exit 1
+    flock -n 8 || exit 0
+    temp=$(mktemp "$cache.XXXXXXXX") || exit 1
+    trap 'rm -f -- "$temp"' EXIT
+    timeout 20 bash "$widget" > "$temp" && [[ -s "$temp" ]] && mv -f "$temp" "$cache"
+)
 
-# Базовые TTL берём из конфига (readonly-константы), если они есть
-local_base_cache_ttl=${DASHBOARD_CACHE_TTL:-25}
-local_base_widget_ttl=${DASHBOARD_WIDGET_CACHE_TTL:-60}
-
-# Множители в зависимости от профиля
-case "$DASHBOARD_LOAD_PROFILE" in
-    light)
-        local_factor=2
-        ;;
-    ultra_light)
-        local_factor=4
-        ;;
-    *)
-        DASHBOARD_LOAD_PROFILE="normal"
-        local_factor=1
-        ;;
-esac
-
-local DASHBOARD_CACHE_TTL_ADJ=$(( local_base_cache_ttl * local_factor ))
-local DASHBOARD_WIDGET_CACHE_TTL_ADJ=$(( local_base_widget_ttl * local_factor ))
-
-DASHBOARD_CACHE_OS=""
-DASHBOARD_CACHE_KERNEL=""
-DASHBOARD_CACHE_UPTIME=""
-DASHBOARD_CACHE_USERS=""
-DASHBOARD_CACHE_VIRT=""
-DASHBOARD_CACHE_CPUINFO=""
-DASHBOARD_CACHE_CPULOAD=""
-DASHBOARD_CACHE_RAMVIZ=""
-DASHBOARD_CACHE_DISKRAW=""
-
-# Кэш для вывода виджетов (через файлы, чтобы не мудрить с eval)
-WIDGET_CACHE_DIR="/tmp/reshala_widgets_cache"
-
-# ============================================================ #
-#                  ГЛАВНАЯ ФУНКЦИЯ ОТРИСОВКИ                   #
-# ============================================================ #
 show() {
     clear
-    mkdir -p "$WIDGET_CACHE_DIR" 2>/dev/null || true
+    local factor=1 profile=normal capacity_display="" enabled_widgets="" key value
+    # Refresh the three live settings in a single pass, without sourcing shell code.
+    while IFS='=' read -r key value; do
+        case "$key" in
+            DASHBOARD_LOAD_PROFILE) profile=${value//\"/} ;;
+            LAST_VPN_CAPACITY) capacity_display=${value//\"/} ;;
+            ENABLED_WIDGETS) enabled_widgets=${value//\"/} ;;
+        esac
+    done < "$SCRIPT_DIR/config/reshala.conf"
+    case "$profile" in
+        light) factor=2 ;;
+        ultra_light) factor=4 ;;
+    esac
+    local metrics_ttl=$(( ${DASHBOARD_CACHE_TTL:-25} * factor ))
+    local widget_ttl=$(( ${DASHBOARD_WIDGET_CACHE_TTL:-60} * factor ))
+    local WIDGET_CACHE_DIR="${DOTASS_WIDGET_CACHE:-$HOME/.cache/dotass/widgets}"
+    local net_fd
+    # Overlap the bounded network request with local CPU sampling.
+    if (( SECONDS >= DASHBOARD_NET_NEXT )); then
+        exec {net_fd}< <(_dotass_network_info)
+    fi
 
     # Минимальная ширина колонки для лейблов виджетов.
     # Фактическая ширина будет = max(минимум, максимальный лейбл среди активных виджетов).
@@ -282,14 +250,14 @@ show() {
     # Обновляем картину мира Remnawave/бота перед отрисовкой панели
     # (модуль state_scanner портирован из старого монолита)
     if command -v run_module &>/dev/null; then
-        run_module core/state_scanner scan_remnawave_state
+        run_module core/state_scanner scan_remnawave_state || return 1
     fi
 
     # --- Сбор данных ---
-    local now_ts; now_ts=$(date +%s)
+    local now_ts=${EPOCHSECONDS:-$(date +%s)}
 
     # Если кэш протух или ещё не заполнялся — обновляем метрики
-    if (( now_ts - ${DASHBOARD_CACHE_TS:-0} >= ${DASHBOARD_CACHE_TTL_ADJ:-3} )); then
+    if (( ! DASHBOARD_CACHE_TS || now_ts < DASHBOARD_CACHE_TS || now_ts - DASHBOARD_CACHE_TS >= metrics_ttl )); then
         DASHBOARD_CACHE_OS=$(_get_os_ver)
         DASHBOARD_CACHE_KERNEL=$(_get_kernel)
         DASHBOARD_CACHE_UPTIME=$(_get_uptime)
@@ -299,6 +267,7 @@ show() {
         DASHBOARD_CACHE_CPULOAD=$(_get_cpu_load_visual)
         DASHBOARD_CACHE_RAMVIZ=$(_get_ram_visual)
         DASHBOARD_CACHE_DISKRAW=$(_get_disk_visual)
+        DASHBOARD_PORT_SPEED=$(_get_port_speed)
         DASHBOARD_CACHE_TS=$now_ts
     fi
 
@@ -306,21 +275,32 @@ show() {
     local uptime="$DASHBOARD_CACHE_UPTIME"; local users_online="$DASHBOARD_CACHE_USERS"
     local virt="$DASHBOARD_CACHE_VIRT"
 
-    # Сетевую инфу и данные от внешних сервисов кэшируем, чтобы не грузить систему и не ловить rate limit
-    if [[ ${DASHBOARD_NET_CACHE_INITIALIZED:-0} -eq 0 ]]; then
-        DASHBOARD_IP_ADDR=$(_get_public_ip)
-        DASHBOARD_LOCATION=$(_get_location)
-        DASHBOARD_HOSTER_INFO=$(_get_hoster_info)
-        DASHBOARD_NET_CACHE_INITIALIZED=1
+    if [[ -n ${net_fd:-} ]]; then
+        local ip country org
+        if IFS=$'\t' read -r ip country org <&"$net_fd" &&
+           [[ $ip =~ ^[0-9.]+$ && $country =~ ^[A-Z]{2}$ ]]; then
+            DASHBOARD_IP_ADDR=$ip
+            DASHBOARD_LOCATION=$country
+            DASHBOARD_HOSTER_INFO=${org//[[:cntrl:]]/}
+            DASHBOARD_NET_NEXT=$((SECONDS + 300))
+        else
+            DASHBOARD_NET_NEXT=$((SECONDS + 30))
+        fi
+        exec {net_fd}<&-
     fi
-    local ip_addr="$DASHBOARD_IP_ADDR"; local location="$DASHBOARD_LOCATION"; local ping=$(_get_ping_google)
-    local hoster_info="$DASHBOARD_HOSTER_INFO"
+    if (( SECONDS >= DASHBOARD_PING_NEXT )); then
+        DASHBOARD_PING=$(_get_ping_google)
+        DASHBOARD_PING_NEXT=$((SECONDS + 15))
+    fi
+    local ip_addr="${DASHBOARD_IP_ADDR:-н/д}" location="${DASHBOARD_LOCATION:-??}"
+    local hoster_info="${DASHBOARD_HOSTER_INFO:-Не определён}" ping="$DASHBOARD_PING"
 
     local cpu_info="$DASHBOARD_CACHE_CPUINFO"
     local cpu_load_viz="$DASHBOARD_CACHE_CPULOAD"
     local ram_viz="$DASHBOARD_CACHE_RAMVIZ"
-    local disk_raw="$DASHBOARD_CACHE_DISKRAW"; local disk_type=$(echo "$disk_raw" | cut -d'|' -f1); local disk_viz=$(echo "$disk_raw" | cut -d'|' -f2)
-    local port_speed; port_speed=$(_get_port_speed)
+    local disk_type disk_viz
+    IFS="|" read -r disk_type disk_viz <<< "$DASHBOARD_CACHE_DISKRAW"
+    local port_speed="$DASHBOARD_PORT_SPEED"
 
     # --- Заголовок ---
     if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
@@ -432,7 +412,6 @@ show() {
     fi
 
     # === ИЗМЕНЕНИЕ: Порядок отображения изменен ===
-    local capacity_display; capacity_display=$(get_config_var "LAST_VPN_CAPACITY")
     if [[ -n "$capacity_display" ]]; then
         print_key_value "Вместимость юзеров" "${C_GREEN}$capacity_display${C_RESET}" "$min_label_width"
     else
@@ -453,9 +432,8 @@ show() {
     # ======================================================= #
     local WIDGETS_DIR="${SCRIPT_DIR}/plugins/dashboard_widgets"
     # Получаем список ВКЛЮЧЕННЫХ виджетов из конфига
-    local enabled_widgets; enabled_widgets=$(get_config_var "ENABLED_WIDGETS")
 
-    if [ -d "$WIDGETS_DIR" ] && [ -n "$enabled_widgets" ]; then
+    if [[ -d "$WIDGETS_DIR" && -n "$enabled_widgets" ]] && mkdir -p -m 700 "$WIDGET_CACHE_DIR"; then
         local has_visible_widgets=0
 
         # Сначала собираем все строки виджетов, чтобы вычислить максимальную ширину лейбла
@@ -481,33 +459,14 @@ show() {
 
                     local widget_output=""
                     local cache_file="$WIDGET_CACHE_DIR/${widget_name}.cache"
-                    local building_flag="$WIDGET_CACHE_DIR/${widget_name}.building"
-
-                    if [ -f "$cache_file" ]; then
-                        # Всегда читаем хоть что-то из кеша, чтобы не было пустоты
-                        widget_output=$(cat "$cache_file" 2>/dev/null || true)
-
-                        # Если кеш протух и в фоне ещё не идёт пересборка — запустим её асинхронно
-                        local mtime; mtime=$(stat -c %Y "$cache_file" 2>/dev/null || echo 0)
-                        if (( now_ts - mtime >= DASHBOARD_WIDGET_CACHE_TTL_ADJ )) && [ ! -f "$building_flag" ]; then
-                            (
-                                touch "$building_flag" 2>/dev/null || true
-                                bash "$widget_file" >"${cache_file}.tmp" 2>/dev/null || true
-                                mv -f "${cache_file}.tmp" "$cache_file" 2>/dev/null || true
-                                rm -f "$building_flag" 2>/dev/null || true
-                            ) &
-                        fi
-                    else
-                        # Кеша ещё нет: запускаем сборку в фоне и выводим аккуратную заглушку
-                        widget_output="$widget_title: загрузка..."
-                        if [ ! -f "$building_flag" ]; then
-                            (
-                                touch "$building_flag" 2>/dev/null || true
-                                bash "$widget_file" >"${cache_file}.tmp" 2>/dev/null || true
-                                mv -f "${cache_file}.tmp" "$cache_file" 2>/dev/null || true
-                                rm -f "$building_flag" 2>/dev/null || true
-                            ) &
-                        fi
+                    local mtime=0
+                    widget_output="$widget_title: загрузка..."
+                    if [[ -s "$cache_file" ]]; then
+                        widget_output=$(<"$cache_file")
+                        mtime=$(stat -c %Y "$cache_file" 2>/dev/null || echo 0)
+                    fi
+                    if (( now_ts - mtime >= widget_ttl )); then
+                        _dotass_refresh_widget "$widget_file" "$cache_file" </dev/null >/dev/null 2>&1 &
                     fi
 
                     # Разбираем вывод и накапливаем строки для дальнейшей отрисовки

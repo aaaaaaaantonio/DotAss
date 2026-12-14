@@ -1,0 +1,72 @@
+#!/bin/bash
+# Benchmark two dashboard + menu renders without live external services.
+set -eo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+if [[ -n ${1:-} ]]; then
+    git archive "$1" | tar -x -C "$tmp"
+else
+    cp -R modules config reshala.sh "$tmp/"
+fi
+cd "$tmp"
+export HOME=$tmp XDG_CACHE_HOME=$tmp/cache TERM=xterm
+sed -i '/^main "\$@"/d' reshala.sh
+sed -i "s|/tmp/reshala_widgets_cache|$tmp/widgets|g" modules/ui/dashboard.sh
+source ./reshala.sh
+clear(){ :; }
+curl(){
+    echo request >> "$tmp/requests"
+    [[ ${offline:-0} == 0 ]] || return 1
+    sleep 0.05
+    case "$*" in
+        */json*) echo '{"ip":"192.0.2.1","country":"FR","org":"Demo"}';;
+        *country*) echo FR;;
+        *org*) echo Demo;;
+        *) echo 192.0.2.1;;
+    esac
+}
+ping(){ echo ping >> "$tmp/pings"; echo 'time=10 ms'; }
+run_cmd(){ echo scan >> "$tmp/scans"; return 1; }
+systemctl(){ return 1; }
+docker(){ return 1; }
+for i in 1 2; do
+    start=$(date +%s%N)
+    run_module ui/dashboard show > "$tmp/frame$i" || exit 1
+    render_menu_items main > "$tmp/menu$i"
+    echo "frame $i: $(( ($(date +%s%N) - start)/1000000 )) ms, cumulative HTTP $(wc -l < "$tmp/requests"), ping $(wc -l < "$tmp/pings")"
+    grep -q '192.0.2.1' "$tmp/frame$i"
+    grep -q 'Demo' "$tmp/frame$i"
+    test -s "$tmp/menu$i"
+done
+cmp "$tmp/menu1" "$tmp/menu2"
+echo "menu entries: ${#_MENU_ITEMS_ACTION[@]}"
+
+[[ -z ${1:-} ]] || exit 0
+[[ $(wc -l < requests) == 1 && $(wc -l < pings) == 1 && $(wc -l < scans) == 1 ]]
+[[ -n $(get_menu_action main 0) && -n $(get_menu_action main w) ]]
+offline=1
+SECONDS=$((SECONDS + 301))
+run_module ui/dashboard show > offline-frame || exit 1
+grep -q '192.0.2.1' offline-frame
+run_module ui/dashboard show > /dev/null || exit 1
+[[ $(wc -l < requests) == 2 && $(wc -l < pings) == 2 ]]
+offline=0
+SECONDS=$((SECONDS + 31))
+run_module ui/dashboard show > /dev/null || exit 1
+[[ $(wc -l < requests) == 3 ]]
+if run_module ui/dashboard missing_function >/dev/null; then exit 1; fi
+if run_module ui/missing show >/dev/null; then exit 1; fi
+printf 'echo demo\n' > sample.sh
+_dotass_refresh_widget sample.sh sample.cache
+grep -Fxq demo sample.cache
+printf 'exit 1\n' > sample.sh
+if _dotass_refresh_widget sample.sh sample.cache; then exit 1; fi
+grep -Fxq demo sample.cache
+# Simulate one explicit refresh and exit without changing the host.
+get_pending_migrations_count(){ echo check >> "$tmp/checks"; echo 0; }
+safe_read(){ read -r answer; echo "$answer"; }
+( show_main_menu ) > session <<< $'r\nq'
+[[ $(wc -l < checks) == 2 && $(wc -l < requests) == 4 ]]
+grep -q 'До встречи!' session
+echo 'PASS: cache, retry, widgets, menu refresh and exit'

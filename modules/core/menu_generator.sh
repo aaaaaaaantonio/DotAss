@@ -45,13 +45,6 @@ _parse_manifest_file() {
     local action_prefix="$2"
     debug_log "PARSER: Processing file: $file"
 
-    # Проверяем, есть ли в файле наш маркер манифеста. Если нет, выходим.
-    if ! grep -q -m 1 "@menu.manifest" "$file"; then
-        debug_log "PARSER: Manifest marker NOT FOUND in $file"
-        return
-    fi
-    debug_log "PARSER: Manifest marker FOUND in $file"
-
     # Основная магия парсинга с помощью awk.
     # Конструкция 'while ... done < <(awk...)' используется, чтобы избежать
     # создания subshell, в котором терялись бы значения переменных.
@@ -110,14 +103,15 @@ _parse_manifest_file() {
 # Главная функция-сканер. Выполняется только один раз.
 #
 _scan_and_build_menu_cache() {
-    _MENU_SYSTEM_SCANNED=1
+    (( _MENU_SYSTEM_SCANNED )) && return 0
+    local file
 
     # 1. Сканируем главный файл reshala.sh.
     # Действия из него будут вызываться напрямую, без префикса.
     _parse_manifest_file "${SCRIPT_DIR}/reshala.sh" ""
 
     # 2. Сканируем все модули в папке /modules.
-    while IFS= read -r file; do
+    while IFS= read -r -d "" file; do
         # Вычисляем относительный путь для команды "run_module"
         # Например: /path/to/project/modules/skynet/menu.sh -> skynet/menu
         local module_path_for_run_module="${file#${SCRIPT_DIR}/modules/}"
@@ -126,7 +120,8 @@ _scan_and_build_menu_cache() {
         # Вызываем парсер с префиксом для действия
         _parse_manifest_file "$file" "run_module ${module_path_for_run_module}"
 
-    done < <(find "${SCRIPT_DIR}/modules" -name "*.sh")
+    done < <(find "$SCRIPT_DIR/modules" -type f -name "*.sh" -exec grep -lZ -F '@menu.manifest' {} +)
+    _MENU_SYSTEM_SCANNED=1
 }
 
 

@@ -415,7 +415,7 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
 
 - Dashboard core (`modules/dashboard.sh`):
   - Uses a TTL-based cache for heavy system metrics, with base TTL `DASHBOARD_CACHE_TTL` (default ~25s) and separate widget TTL `DASHBOARD_WIDGET_CACHE_TTL` (default ~60s).
-  - Introduced a dedicated widget cache directory `WIDGET_CACHE_DIR=/tmp/reshala_widgets_cache` with its own TTL; old cache files are refreshed in the background.
+  - Introduced a dedicated widget cache directory `WIDGET_CACHE_DIR=$HOME/.cache/dotass/widgets` with its own TTL; old cache files are refreshed in the background.
   - Added `DASHBOARD_LOAD_PROFILE` (`normal` / `light` / `ultra_light`):
     - The profile multiplies both TTLs (x1/x2/x4) so on LIGHT/ULTRA the dashboard recomputes data much less often.
   - Widget cache behaviour:
@@ -443,14 +443,14 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
   - Uses the shared `menu_header` helper (see below) to render a consistent header.
   - Adds explanations at the top of the menu about what the widget manager does.
   - Helper `_clear_widget_cache`:
-    - Implements safe cache cleanup: `rm -rf /tmp/reshala_widgets_cache/*` wrapped with messaging.
+    - Implements safe cache cleanup: `rm -f -- "$DOTASS_WIDGET_CACHE"/*.cache` wrapped with messaging.
   - Key `[c]` in the widget menu:
     - "🧹 Очистить кеш виджетов (обновить данные дашборда)".
     - Clears widget cache and informs the user that the dashboard will rebuild data on the next draw.
 
 **Status:**
 - Widget rendering, caching, alignment and load profiles are stable and non-blocking.
-- If you see stale/malformed widget data, first check `/tmp/reshala_widgets_cache` and the corresponding `.sh` in `plugins/dashboard_widgets`.
+- If you see stale/malformed widget data, first check `$HOME/.cache/dotass/widgets` and the corresponding `.sh` in `plugins/dashboard_widgets`.
 
 ### Recent work on Docker diagnostics module
 
@@ -890,7 +890,7 @@ These are core conventions and contracts for «Решала». When you change o
   - Must be **non-interactive**: no `read`, no infinite loops, no `sleep` in the hot path.
   - Output format: one or more lines of the form `Label : Value`. The dashboard will split on the first `:` and align columns.
   - Heavy network or disk work should be done quickly or behind the widget cache:
-    - Respect that `modules/dashboard.sh` will cache your output in `/tmp/reshala_widgets_cache/<widget>.cache` and may call you from a background job.
+    - Respect that `modules/dashboard.sh` will cache your output in `$HOME/.cache/dotass/widgets/<widget>.cache` and may call you from a background job.
   - If your widget calls external APIs, handle timeouts and failures gracefully and output a human-readable error instead of crashing.
 - **Skynet plugins (`plugins/skynet_commands/*.sh`):
   - Are executed remotely on many hosts. They must:

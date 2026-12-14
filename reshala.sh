@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.003                                     == #
+# ==      DotAss v0.004                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -27,7 +27,7 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.003"
+readonly VERSION="v0.004"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -87,40 +87,48 @@ _reshala_uninstall_wrapper() {
 # ============================================================ #
 
 # Универсальный загрузчик и запускатор модулей
+declare -A DOTASS_LOADED=()
 run_module() {
-    local module_name="$1"
+    (( $# >= 2 )) || { printf_error "Не указан модуль или функция."; return 2; }
+    local module_name="$1" module_path="$SCRIPT_DIR/modules/$1.sh"
     shift
-    local module_path="${SCRIPT_DIR}/modules/${module_name}.sh"
-
-    if [ -f "$module_path" ]; then
-        source "$module_path"
-        # Если функция существует в загруженном файле, вызываем ее
-        if command -v "$1" &>/dev/null; then
-            "$@"
-        else
-            log "Ошибка вызова: функция '$1' не найдена в модуле '${module_name}'."
-            printf_error "Ошибка: функция '$1' не найдена в модуле '${module_name}'."
-        fi
-    else
-        log "Критическая ошибка: модуль '${module_name}' не найден."
-        printf_error "Модуль '${module_name}' отсутствует. Установка повреждена."
+    if [[ ! -r "$module_path" ]]; then
+        printf_error "Модуль недоступен: $module_name"
+        return 1
     fi
+
+    # Only these two modules maintain per-session state. Other modules may
+    # depend on fresh initialization or reuse function names.
+    if [[ -z ${DOTASS_LOADED[$module_name]:-} ]]; then
+        source "$module_path" || { printf_error "Ошибка загрузки: $module_name"; return 1; }
+        case "$module_name" in
+            ui/dashboard|core/state_scanner) DOTASS_LOADED[$module_name]=1 ;;
+        esac
+    fi
+    if ! declare -F -- "$1" >/dev/null; then
+        printf_error "Нет функции $1 в модуле $module_name."
+        return 1
+    fi
+    "$@"
 }
 
 show_main_menu() {
     # Перехватываем Ctrl+C только в главном меню, чтобы вывести сообщение
     trap 'printf "\n%b\n" "Для выхода из DotAss используй [q]." >&2' SIGINT
 
+    _scan_and_build_menu_cache || return 1
     while true; do
-        run_module ui/dashboard show
+        run_module ui/dashboard show || printf_error "Не удалось обновить панель DotAss."
         
         if [[ ${UPDATE_AVAILABLE:-0} -eq 1 ]]; then
             printf_critical_warning "ДОСТУПНО ОБНОВЛЕНИЕ! ${VERSION} -> ${LATEST_VERSION}"
         fi
 
         # Проверка критических миграций (Professional Docker Fix и др.)
-        if command -v get_pending_migrations_count &>/dev/null; then
-            local pending_mig; pending_mig=$(get_pending_migrations_count)
+        local pending_mig=0
+        if declare -F get_pending_migrations_count >/dev/null; then
+            pending_mig=$(get_pending_migrations_count) || pending_mig=0
+            [[ $pending_mig =~ ^[0-9]+$ ]] || pending_mig=0
             if [[ $pending_mig -gt 0 ]]; then
                 printf_critical_warning "🔥 ЕСТЬ КРИТИЧЕСКИЕ ОБНОВЛЕНИЯ БЕЗОПАСНОСТИ ($pending_mig)!"
             fi
@@ -138,11 +146,11 @@ show_main_menu() {
             printf_menu_option "u" "‼️ ОБНОВИТЬ DotAss ‼️" "${C_BOLD}${C_YELLOW}"
         fi
 
+        printf_menu_option "r" "Обновить показатели панели" "${C_CYAN}"
+
         # Пункт меню для миграций (динамический)
-        if command -v get_pending_migrations_count &>/dev/null; then
-            if [[ $(get_pending_migrations_count) -gt 0 ]]; then
-                printf_menu_option "m" "🚀 ПРИМЕНИТЬ КРИТИЧЕСКИЕ ПАТЧИ 🚀" "${C_BOLD}${C_RED}"
-            fi
+        if (( pending_mig > 0 )); then
+            printf_menu_option "m" "🚀 ПРИМЕНИТЬ КРИТИЧЕСКИЕ ПАТЧИ 🚀" "${C_BOLD}${C_RED}"
         fi
         
         if [ "${SKYNET_MODE:-0}" -eq 1 ]; then
@@ -172,10 +180,17 @@ show_main_menu() {
             else
                 # Выполняем команду, собранную генератором
                 eval "$action"
+                REMNA_STATE_SCANNED=0
             fi
         else
             # Если действие не найдено в манифестах, проверяем специальные случаи
             case "$choice" in
+                r|R)
+                    DASHBOARD_CACHE_TS=0
+                    DASHBOARD_NET_NEXT=0
+                    DASHBOARD_PING_NEXT=0
+                    REMNA_STATE_SCANNED=0
+                    ;;
                 m|M)
                     if command -v show_critical_updates_wizard &>/dev/null; then
                         show_critical_updates_wizard

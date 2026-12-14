@@ -154,9 +154,8 @@ _state_get_docker_version() {
 
 # Главная функция сканирования состояния Remnawave / бота / веб-сервера
 scan_remnawave_state() {
-    # Если уже сканировали за текущий запуск, просто возвращаем кэшированные значения
-    if [[ ${REMNA_STATE_SCANNED:-0} -eq 1 ]]; then
-        return
+    if (( REMNA_STATE_SCANNED && SECONDS - REMNA_STATE_TS < 15 )); then
+        return 0
     fi
 
     SERVER_TYPE="Чистый сервак"
@@ -172,6 +171,8 @@ scan_remnawave_state() {
     local container_names
     container_names=$(run_cmd docker ps --format '{{.Names}}' 2>/dev/null) || true
 
+    REMNA_STATE_TS=$SECONDS
+    REMNA_STATE_SCANNED=1
     if [ -z "$container_names" ]; then
         SERVER_TYPE="Чистый сервак"
         return
@@ -279,9 +280,6 @@ scan_remnawave_state() {
     else
         SERVER_TYPE="Чистый сервак"
     fi
-
-    # Помечаем, что картина мира по Remnawave/боту собрана и её можно переиспользовать
-    REMNA_STATE_SCANNED=1
 
     if echo "$container_names" | grep -q "^remnawave_bot$"; then
         BOT_DETECTED=1

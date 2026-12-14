@@ -12,9 +12,9 @@
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
 
 _clear_widget_cache() {
-    local cache_dir="/tmp/reshala_widgets_cache"
+    local cache_dir="$DOTASS_WIDGET_CACHE"
     if [ -d "$cache_dir" ]; then
-        rm -rf "${cache_dir%/}/"* 2>/dev/null || true
+        rm -f -- "$cache_dir"/*.cache || { err "Не удалось очистить кэш."; return 1; }
         printf_ok "Кеш виджетов очищен. При следующем открытии дашборда данные обновятся."
     else
         printf_warning "Кеш виджетов пока не создан — очищать нечего."
