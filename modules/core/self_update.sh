@@ -38,7 +38,7 @@ uninstall_script() {
 
 # Нормализация версии: убираем префикс v/V
 _self_update_normalize_version() {
-    echo "$1" | sed 's/^[vV]//' 2>/dev/null
+    printf '%s\n' "${1#[vV]}"
 }
 
 # Возвращает 0 (успех), если remote > local в терминах sort -V

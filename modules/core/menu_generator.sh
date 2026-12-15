@@ -48,6 +48,8 @@ _parse_manifest_file() {
     # Основная магия парсинга с помощью awk.
     # Конструкция 'while ... done < <(awk...)' используется, чтобы избежать
     # создания subshell, в котором терялись бы значения переменных.
+    # $0 is the input record in awk, so Bash must leave it literal.
+    # shellcheck disable=SC2016
     local awk_script='
     function trim(s) {
         sub(/^[[:space:]]+/, "", s);
