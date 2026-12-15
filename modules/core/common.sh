@@ -226,7 +226,7 @@ safe_read() {
         while read -r -t 0; do read -r || break; done
     fi
         
-    read -e -p "$prompt_full" result || return 130
+    read -r -e -p "$prompt_full" result || return 130
     
     # Очистка от кареточных символов Windows (\r, \n)
     result="${result//$'\r'/}"
@@ -236,7 +236,7 @@ safe_read() {
         result="$default"
     fi
     
-    echo "$result"
+    printf "%s\n" "$result"
     return 0
 }
 
@@ -267,7 +267,7 @@ ask_non_empty() {
     while true; do
         value=$(safe_read "$prompt" "$def") || return 130
         if [[ -n "$value" ]]; then
-            echo "$value"
+            printf "%s\n" "$value"
             return 0
         fi
         err "Поле не может быть пустым."
@@ -341,9 +341,9 @@ ask_password() {
     if [[ -t 0 ]]; then
         while read -r -t 0; do read -r || break; done
     fi
-    read -s -p "$prompt" password || return 130
+    IFS= read -r -s -p "$prompt" password || return 130
     echo >&2 # Перевод строки после ввода
-    echo "$password"
+    printf "%s\n" "$password"
     return 0
 }
 
