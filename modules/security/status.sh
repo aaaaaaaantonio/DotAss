@@ -76,9 +76,9 @@ show_full_security_status() {
 
     # --- Глобальный Белый Список ---
     print_section_title "Глобальный Белый Список"
-    if [[ -f "/etc/reshala/global-whitelist.txt" ]]; then
+    if [[ -f "/etc/hast/global-whitelist.txt" ]]; then
         local wl_count
-        wl_count=$(grep -v '^\s*#' /etc/reshala/global-whitelist.txt 2>/dev/null | grep -vc '^\s*$' || echo "0")
+        wl_count=$(grep -v '^\s*#' /etc/hast/global-whitelist.txt 2>/dev/null | grep -vc '^\s*$' || echo "0")
         print_key_value "IP в списке" "${C_CYAN}${wl_count}${C_RESET}" "$LABEL_WIDTH"
     else
         print_key_value "Статус" "${C_YELLOW}Не настроен${C_RESET}" "$LABEL_WIDTH"

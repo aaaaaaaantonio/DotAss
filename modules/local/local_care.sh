@@ -55,7 +55,7 @@ _apply_bbr() {
     local CONFIG_SYSCTL="/etc/sysctl.d/99-reshala-boost.conf"
     printf_info "✍️  Устанавливаю новые, пиздатые настройки..."
     run_cmd tee "$CONFIG_SYSCTL" >/dev/null <<EOF
-# === КОНФИГ «ФОРСАЖ» ОТ DotAss — НЕ ТРОГАТЬ ===
+# === КОНФИГ «ФОРСАЖ» ОТ HAST — НЕ ТРОГАТЬ ===
 net.core.default_qdisc = ${preferred_qdisc}
 net.ipv4.tcp_congestion_control = ${preferred_cc}
 net.ipv4.tcp_fastopen = 3
@@ -138,7 +138,7 @@ _run_system_update() {
     wait_for_enter
 }
 
-_process_and_display_speed_results() { local dl_mbps="$1"; local ul_mbps="$2"; local ping_ms="$3"; local url="$4"; echo "══════════════════════════════════════════════════"; if [[ -n "$ping_ms" ]]; then LC_NUMERIC=C printf "   %bPING:%b      %.2f ms\n" "${C_GRAY}" "${C_RESET}" "$ping_ms"; fi; printf "   %bСКАЧКА:%b    %s Mbit/s\n" "${C_GREEN}" "${C_RESET}" "$dl_mbps"; printf "   %bОТДАЧА:%b    %s Mbit/s\n" "${C_CYAN}" "${C_RESET}" "$ul_mbps"; echo "══════════════════════════════════════════════════"; if [[ -n "$url" ]]; then echo "   🔗 Линк на результат: $url"; fi; log "Speedtest: DL=${dl_mbps}, UL=${ul_mbps}, Ping=${ping_ms:-N/A}"; local clean_ul_int; clean_ul_int=$(echo "$ul_mbps" | cut -d'.' -f1); if [[ "$clean_ul_int" =~ ^[0-9]+$ ]] && [ "$clean_ul_int" -gt 0 ]; then local capacity; capacity=$(_calculate_vpn_capacity "$ul_mbps"); set_config_var "LAST_UPLOAD_SPEED" "$clean_ul_int"; set_config_var "LAST_VPN_CAPACITY" "$capacity"; printf "\n%b💎 ВЕРДИКТ DotAss:%b\n" "${C_BOLD}" "${C_RESET}"; printf "   С таким каналом эта нода потянет примерно: %b%s юзеров%b\n" "${C_GREEN}" "$capacity" "${C_RESET}"; echo "   (Результат сохранён для главного меню/дашборда)"; fi; }
+_process_and_display_speed_results() { local dl_mbps="$1"; local ul_mbps="$2"; local ping_ms="$3"; local url="$4"; echo "══════════════════════════════════════════════════"; if [[ -n "$ping_ms" ]]; then LC_NUMERIC=C printf "   %bPING:%b      %.2f ms\n" "${C_GRAY}" "${C_RESET}" "$ping_ms"; fi; printf "   %bСКАЧКА:%b    %s Mbit/s\n" "${C_GREEN}" "${C_RESET}" "$dl_mbps"; printf "   %bОТДАЧА:%b    %s Mbit/s\n" "${C_CYAN}" "${C_RESET}" "$ul_mbps"; echo "══════════════════════════════════════════════════"; if [[ -n "$url" ]]; then echo "   🔗 Линк на результат: $url"; fi; log "Speedtest: DL=${dl_mbps}, UL=${ul_mbps}, Ping=${ping_ms:-N/A}"; local clean_ul_int; clean_ul_int=$(echo "$ul_mbps" | cut -d'.' -f1); if [[ "$clean_ul_int" =~ ^[0-9]+$ ]] && [ "$clean_ul_int" -gt 0 ]; then local capacity; capacity=$(_calculate_vpn_capacity "$ul_mbps"); set_config_var "LAST_UPLOAD_SPEED" "$clean_ul_int"; set_config_var "LAST_VPN_CAPACITY" "$capacity"; printf "\n%b💎 ВЕРДИКТ HAST:%b\n" "${C_BOLD}" "${C_RESET}"; printf "   С таким каналом эта нода потянет примерно: %b%s юзеров%b\n" "${C_GREEN}" "$capacity" "${C_RESET}"; echo "   (Результат сохранён для главного меню/дашборда)"; fi; }
 _get_cpu_load_percent() {
     local cpu_line1 cpu_line2
     cpu_line1=$(grep '^cpu ' /proc/stat)
@@ -320,13 +320,13 @@ _run_speedtest() {
                 ;;
             2)
                 # Внешние bench-скрипты сами показывают паузу в конце — не дублируем wait_for_enter
-                clear; menu_header "🌍 Запуск Bench.sh"; _dotass_review_script "https://bench.sh" ;;
+                clear; menu_header "🌍 Запуск Bench.sh"; _hast_review_script "https://bench.sh" ;;
             3)
-                clear; menu_header "🌍 Запуск speed.tlab.pw"; _dotass_review_script "https://speed.tlab.pw" ;;
+                clear; menu_header "🌍 Запуск speed.tlab.pw"; _hast_review_script "https://speed.tlab.pw" ;;
             4)
-                clear; menu_header "🇷🇺 Запуск bench.gig.ovh"; _dotass_review_script "https://bench.gig.ovh" ;;
+                clear; menu_header "🇷🇺 Запуск bench.gig.ovh"; _hast_review_script "https://bench.gig.ovh" ;;
             5)
-                clear; menu_header "🇷🇺 Запуск bench.tlab.pw"; _dotass_review_script "https://bench.tlab.pw" ;;
+                clear; menu_header "🇷🇺 Запуск bench.tlab.pw"; _hast_review_script "https://bench.tlab.pw" ;;
             [bB]) break ;;
             *) err "Неверный выбор."; sleep 1 ;;
         esac

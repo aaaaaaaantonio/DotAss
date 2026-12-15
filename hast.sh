@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      DotAss v0.007                                     == #
+# ==      HAST v0.008                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -8,7 +8,7 @@
 #
 # @menu.manifest
 #
-# @item( main | d | Удалить DotAss | _reshala_uninstall_wrapper | 90 | 90 | Удаление программы, журнала и базы Skynet с подтверждением. )
+# @item( main | d | Удалить HAST | _hast_uninstall_wrapper | 90 | 90 | Удаление программы, журнала и базы Skynet с подтверждением. )
 #
 
 set -uo pipefail
@@ -26,8 +26,8 @@ export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
 # что приводит к "chdir: error: getcwd: cannot access parent directories"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
-readonly PROJECT_NAME="DotAss"
-readonly VERSION="v0.007"
+readonly PROJECT_NAME="HAST"
+readonly VERSION="v0.008"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -38,10 +38,10 @@ fi
 # ============================================================ #
 
 # Загружаем конфигурацию
-if [ -f "${SCRIPT_DIR}/config/reshala.conf" ]; then
-    source "${SCRIPT_DIR}/config/reshala.conf"
+if [ -f "${SCRIPT_DIR}/config/hast.conf" ]; then
+    source "${SCRIPT_DIR}/config/hast.conf"
 else
-    echo "[FATAL ERROR] Configuration file config/reshala.conf not found."
+    echo "[FATAL ERROR] Configuration file config/hast.conf not found."
     exit 1
 fi
 
@@ -78,7 +78,7 @@ fi
 
 # Это функции-обертки для действий, определенных в манифесте
 # этого файла. Они позволяют вызывать логику из других модулей.
-_reshala_uninstall_wrapper() {
+_hast_uninstall_wrapper() {
     run_module core/self_update uninstall_script
 }
 
@@ -87,7 +87,7 @@ _reshala_uninstall_wrapper() {
 # ============================================================ #
 
 # Универсальный загрузчик и запускатор модулей
-declare -A DOTASS_LOADED=()
+declare -A HAST_LOADED=()
 run_module() {
     (( $# >= 2 )) || { printf_error "Не указан модуль или функция."; return 2; }
     local module_name="$1" module_path="$SCRIPT_DIR/modules/$1.sh"
@@ -99,10 +99,10 @@ run_module() {
 
     # Only these two modules maintain per-session state. Other modules may
     # depend on fresh initialization or reuse function names.
-    if [[ -z ${DOTASS_LOADED[$module_name]:-} ]]; then
+    if [[ -z ${HAST_LOADED[$module_name]:-} ]]; then
         source "$module_path" || { printf_error "Ошибка загрузки: $module_name"; return 1; }
         case "$module_name" in
-            ui/dashboard|core/state_scanner) DOTASS_LOADED[$module_name]=1 ;;
+            ui/dashboard|core/state_scanner) HAST_LOADED[$module_name]=1 ;;
         esac
     fi
     if ! declare -F -- "$1" >/dev/null; then
@@ -114,11 +114,11 @@ run_module() {
 
 show_main_menu() {
     # Перехватываем Ctrl+C только в главном меню, чтобы вывести сообщение
-    trap 'printf "\n%b\n" "Для выхода из DotAss используй [q]." >&2' SIGINT
+    trap 'printf "\n%b\n" "Для выхода из HAST используй [q]." >&2' SIGINT
 
     _scan_and_build_menu_cache || return 1
     while true; do
-        run_module ui/dashboard show || printf_error "Не удалось обновить панель DotAss."
+        run_module ui/dashboard show || printf_error "Не удалось обновить панель HAST."
         
         render_menu_items main
         local pending_mig=0
@@ -128,11 +128,11 @@ show_main_menu() {
         fi
         _ui_rule
         if [[ ${UPDATE_AVAILABLE:-0} == 1 ]]; then
-            printf_menu_option U "Обновить DotAss до $LATEST_VERSION" "$C_GREEN"
+            printf_menu_option U "Обновить HAST до $LATEST_VERSION" "$C_GREEN"
         elif [[ -n ${UPDATE_ERROR:-} ]]; then
             printf_menu_option U "Повторить проверку обновлений" "$C_YELLOW"
         else
-            printf_menu_option U "Проверить обновления DotAss"
+            printf_menu_option U "Проверить обновления HAST"
         fi
         if (( pending_mig > 0 )); then
             printf_menu_option M "Исправления безопасности · $pending_mig" "$C_YELLOW"
@@ -141,7 +141,7 @@ show_main_menu() {
         [[ ${SKYNET_MODE:-0} == 1 ]] && quit="К флоту"
         printf '  %b[R]%b Метрики   %b[?]%b Справка' "$C_CYAN" "$C_RESET" "$C_CYAN" "$C_RESET"
         if (( UI_WIDTH < 68 )); then printf '\n  '; else printf '   '; fi
-        printf '%b[Q]%b %s   %b[D] Удалить DotAss%b\n' "$C_CYAN" "$C_RESET" "$quit" "$C_RED" "$C_RESET"
+        printf '%b[Q]%b %s   %b[D] Удалить HAST%b\n' "$C_CYAN" "$C_RESET" "$quit" "$C_RED" "$C_RESET"
 
         local choice
         choice=$(safe_read "  › Команда") || {
@@ -187,13 +187,13 @@ show_main_menu() {
                     fi
                     ;;
                 u|U)
-                    info "Проверяю обновления DotAss…"
+                    info "Проверяю обновления HAST…"
                     if ! run_module core/self_update check_for_updates manual; then
                         warn "${UPDATE_ERROR:-Ошибка проверки обновлений.}"
                         wait_for_enter
                     elif [[ $UPDATE_AVAILABLE == 1 ]]; then
                         clear
-                        menu_header "Обновление DotAss"
+                        menu_header "Обновление HAST"
                         print_key_value "Версия" "$VERSION → $LATEST_VERSION" 9
                         print_key_value "Источник" "$REPO_OWNER/$REPO_NAME" 9
                         print_key_value "Коммит" "${LATEST_SHA:-}" 9
@@ -201,7 +201,7 @@ show_main_menu() {
                         ask_yes_no "Установить обновление?" n || continue
                         run_module core/self_update run_update || wait_for_enter
                     else
-                        info "Для DotAss $VERSION новых версий нет."
+                        info "Для HAST $VERSION новых версий нет."
                         wait_for_enter
                     fi
                     ;;
@@ -231,17 +231,17 @@ main() {
         exit 1
     fi
 
-    init_logger || { echo "Не удалось защитить журнал DotAss." >&2; exit 1; }
+    init_logger || { echo "Не удалось защитить журнал HAST." >&2; exit 1; }
     if [[ -e "$FLEET_DATABASE_FILE" || -L "$FLEET_DATABASE_FILE" ]]; then
         _private_file "$FLEET_DATABASE_FILE" || { echo "Проверь владельца и тип файла базы Skynet." >&2; exit 1; }
     fi
     if [[ "${1:-}" == "install" ]]; then
         bash "$SCRIPT_DIR/modules/core/deploy.sh" || exit 1
-        [[ ${DOTASS_NO_AUTOSTART:-${RESHALA_NO_AUTOSTART:-0}} == 1 ]] || exec "$INSTALL_PATH"
+        [[ ${HAST_NO_AUTOSTART:-${RESHALA_NO_AUTOSTART:-0}} == 1 ]] || exec "$INSTALL_PATH"
         exit 0
     fi
 
-    log "Запуск фреймворка DotAss ${VERSION}"
+    log "Запуск фреймворка HAST ${VERSION}"
     run_module core/self_update check_for_updates || log "[ОБНОВЛЕНИЕ] ${UPDATE_ERROR:-Ошибка проверки}"
 
     # Автоматическое восстановление конфига и сертификатов Bedolaga при запуске / после обновлений

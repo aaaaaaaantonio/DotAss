@@ -1,9 +1,9 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Обсуждения DotAss
-    url: https://github.com/aaaaaaaantonio/DotAss/discussions
-    about: Задай вопрос об установке или настройке DotAss.
+  - name: Обсуждения HAST
+    url: https://github.com/aaaaaaaantonio/HAST/discussions
+    about: Задай вопрос об установке или настройке HAST.
     
-  - name: Документация DotAss
-    url: https://github.com/aaaaaaaantonio/DotAss/tree/main/docs/
+  - name: Документация HAST
+    url: https://github.com/aaaaaaaantonio/HAST/tree/main/docs/
     about: Инструкции по миграции и разработке модулей.

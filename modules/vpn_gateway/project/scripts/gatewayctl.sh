@@ -5,8 +5,8 @@ set -euo pipefail
 # Единый управляющий модуль VPN Gateway.
 #
 # Назначение:
-# - работать как самостоятельная интерактивная "DotAss";
-# - работать как встраиваемый модуль для DotAss.
+# - работать как самостоятельная интерактивная "HAST";
+# - работать как встраиваемый модуль для HAST.
 #
 # Подход:
 # - единая точка входа;
@@ -187,7 +187,7 @@ usage() {
   <команда>            Запуск конкретного action
 
 Флаги:
-  --non-interactive    Запрет интерактивных вопросов (для встраивания в DotAss)
+  --non-interactive    Запрет интерактивных вопросов (для встраивания в HAST)
   --yes                Подтверждение для action uninstall
   --yes-purge          Подтверждение для action uninstall-purge
   -h, --help           Показать справку
@@ -204,7 +204,7 @@ usage() {
   uninstall            Реальное удаление (нужен --yes в non-interactive)
   uninstall-purge      Реальное удаление + purge (нужен --yes-purge в non-interactive)
   status               Статус docker-compose сервисов
-  manifest             Технический манифест модуля для внешней DotAss
+  manifest             Технический манифест модуля для внешней HAST
   list-actions         Список action-имен для внешнего диспетчера
   help                 Показать эту справку
 EOF

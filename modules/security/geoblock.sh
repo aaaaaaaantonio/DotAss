@@ -11,12 +11,12 @@
 
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1
 
-GEO_CONFIG_DIR="/etc/reshala/geoblock"
+GEO_CONFIG_DIR="/etc/hast/geoblock"
 GEO_COUNTRIES_FILE="${GEO_CONFIG_DIR}/countries.txt"
 GEO_IPSET_NAME="reshala_geoblock"
 GEO_SERVICE_FILE="/etc/systemd/system/reshala-geoblock.service"
 GEO_RESTORE_SCRIPT="/usr/local/bin/reshala-geoblock-restore.sh"
-GLOBAL_WHITELIST_FILE="/etc/reshala/global-whitelist.txt"
+GLOBAL_WHITELIST_FILE="/etc/hast/global-whitelist.txt"
 
 # Полный список стран ISO 3166-1 alpha-2
 declare -A GEO_ALL_COUNTRIES=(
@@ -975,8 +975,8 @@ _geo_activate() {
 
     local found_wl_manager=0
     if ! command -v global_whitelist_prepend_system_ips &>/dev/null; then
-        if [[ -f "${SCRIPT_DIR:-/opt/reshala}/modules/security/whitelist_manager.sh" ]]; then
-            source "${SCRIPT_DIR:-/opt/reshala}/modules/security/whitelist_manager.sh" && found_wl_manager=1
+        if [[ -f "${SCRIPT_DIR:-/opt/hast}/modules/security/whitelist_manager.sh" ]]; then
+            source "${SCRIPT_DIR:-/opt/hast}/modules/security/whitelist_manager.sh" && found_wl_manager=1
         elif [[ -f "modules/security/whitelist_manager.sh" ]]; then
             source "modules/security/whitelist_manager.sh" && found_wl_manager=1
         fi
@@ -1207,10 +1207,10 @@ _geo_create_autostart() {
 #!/bin/bash
 # Reshala Geo-Block: Быстрое оффлайн-восстановление ipset после ребута
 
-GEO_CONFIG_DIR="/etc/reshala/geoblock"
+GEO_CONFIG_DIR="/etc/hast/geoblock"
 GEO_IPSET_NAME="reshala_geoblock"
 GEO_COUNTRIES_FILE="${GEO_CONFIG_DIR}/countries.txt"
-GLOBAL_WHITELIST_FILE="/etc/reshala/global-whitelist.txt"
+GLOBAL_WHITELIST_FILE="/etc/hast/global-whitelist.txt"
 
 # Разрушаем существующие
 ipset destroy ${GEO_IPSET_NAME} 2>/dev/null || true
@@ -1426,7 +1426,7 @@ _geo_write_updater_script() {
     cat <<'UPDATE_SCRIPT' | run_cmd tee "$updater_script" > /dev/null
 #!/bin/bash
 # Reshala Geo-Block: Тихое фоновое автообновление правил
-export SCRIPT_DIR="/opt/reshala"
+export SCRIPT_DIR="/opt/hast"
 source "${SCRIPT_DIR}/modules/core/common.sh" 2>/dev/null || true
 source "${SCRIPT_DIR}/modules/security/geoblock.sh" 2>/dev/null || true
 
@@ -1435,7 +1435,7 @@ exec 1>>/var/log/reshala-geoblock-update.log 2>&1
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Запуск автообновления..."
 
-if [[ ! -f "/etc/reshala/geoblock/countries.txt" ]] || [[ ! -s "/etc/reshala/geoblock/countries.txt" ]]; then
+if [[ ! -f "/etc/hast/geoblock/countries.txt" ]] || [[ ! -s "/etc/hast/geoblock/countries.txt" ]]; then
     echo "[!] Список стран пуст. Обновление невозможно."
     exit 1
 fi
@@ -1447,7 +1447,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     line="${line//[$'\r\n\t ']/}"
     line="${line^^}"
     [[ -n "$line" ]] && countries+=("$line")
-done < "/etc/reshala/geoblock/countries.txt"
+done < "/etc/hast/geoblock/countries.txt"
 
 total_countries=${#countries[@]}
 temp_dir=$(mktemp -d)
@@ -1490,8 +1490,8 @@ if [[ "$subnets_total" -gt 0 && -f "$temp_dir/restore.txt" ]]; then
         ipset destroy "$temp_ipset" 2>/dev/null || true
         
         # Сохраняем в кэш
-        mkdir -p "/etc/reshala/geoblock"
-        ipset save reshala_geoblock > "/etc/reshala/geoblock/reshala_geoblock.ipset"
+        mkdir -p "/etc/hast/geoblock"
+        ipset save reshala_geoblock > "/etc/hast/geoblock/reshala_geoblock.ipset"
         echo "[✓] База успешно обновлена! Загружено подсетей: $subnets_total"
     else
         echo "[✗] Ошибка при восстановлении ipset во время обновления."

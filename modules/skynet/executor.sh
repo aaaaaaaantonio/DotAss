@@ -13,8 +13,8 @@ _skynet_tempfile() {
     local path
     path=$(ssh -n -F /dev/null -o StrictHostKeyChecking=yes -o BatchMode=yes \
         -o IdentitiesOnly=yes -o ConnectTimeout=10 -i "$1" -p "$2" "$3" \
-        'umask 077; mktemp /tmp/dotass.XXXXXXXXXXXX') || return 1
-    [[ "$path" =~ ^/tmp/dotass[.][a-zA-Z0-9]{12}$ ]] || return 1
+        'umask 077; mktemp /tmp/hast.XXXXXXXXXXXX') || return 1
+    [[ "$path" =~ ^/tmp/hast[.][a-zA-Z0-9]{12}$ ]] || return 1
     printf '%s' "$path"
 }
 

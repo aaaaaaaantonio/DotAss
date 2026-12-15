@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==        VPN GATEWAY MODULE: ДЛЯ DotAss        == #
+# ==        VPN GATEWAY MODULE: ДЛЯ HAST        == #
 # ============================================================ #
 #
 # Упрощенное и автоматизированное меню управления лендингом/gateway.
@@ -97,12 +97,12 @@ _vgw_cfg_file()    { echo "$(_vgw_project_dir)/config/gateway.yml"; }
 
 # ══════════════════════════════════════════════════════════════════
 # Персистентное хранилище — вне git, git pull не трогает
-# Путь: /etc/reshala-bedolaga/
+# Путь: /etc/hast-bedolaga/
 #   gateway.yml        — конфиг шлюза
 #   certs/fullchain.pem — TLS сертификат
 #   certs/privkey.pem   — приватный ключ
 # ══════════════════════════════════════════════════════════════════
-_VGW_PERSIST_DIR="/etc/reshala-bedolaga"
+_VGW_PERSIST_DIR="/etc/hast-bedolaga"
 _VGW_PERSIST_CERTS_DIR="${_VGW_PERSIST_DIR}/certs"
 
 _vgw_cfg_backup_file()  { echo "${_VGW_PERSIST_DIR}/gateway.yml"; }
@@ -195,7 +195,7 @@ PY
 }
 
 # ── Сертификаты ───────────────────────────────────────────────────
-# Сохраняет сертификаты в /etc/reshala-bedolaga/certs/<domain>/ после выпуска/продления
+# Сохраняет сертификаты в /etc/hast-bedolaga/certs/<domain>/ после выпуска/продления
 _vgw_certs_save_persistent() {
     local domain; domain=$(_vgw_read_quick_field public_domain 2>/dev/null || echo "")
     [[ -n "$domain" && "$domain" != "vpn.example.com" ]] || return 0
@@ -1045,9 +1045,9 @@ _vgw_detect_cert_source() {
     local domain; domain=$(_vgw_read_quick_field public_domain 2>/dev/null || echo "")
     local domain_backup=""
     if [[ -n "$domain" ]]; then
-        domain_backup="/etc/reshala-bedolaga/certs/${domain}/fullchain.pem"
+        domain_backup="/etc/hast-bedolaga/certs/${domain}/fullchain.pem"
     fi
-    if [[ -f "${live_certs_dir}/fullchain.pem" || ( -n "$domain_backup" && -f "$domain_backup" ) || -f /etc/reshala-bedolaga/certs/fullchain.pem ]]; then
+    if [[ -f "${live_certs_dir}/fullchain.pem" || ( -n "$domain_backup" && -f "$domain_backup" ) || -f /etc/hast-bedolaga/certs/fullchain.pem ]]; then
         echo "reshala:${live_certs_dir}:/etc/nginx/certs"
         return 0
     fi
@@ -1166,7 +1166,7 @@ ${ssl_block}
 NGINXCONF
 }
 
-# Сохраняет данные об инжектированном nginx-конфиге в /etc/reshala-bedolaga/
+# Сохраняет данные об инжектированном nginx-конфиге в /etc/hast-bedolaga/
 _vgw_prepare_monolith_certs() {
     local domain="$1"
     local persist_certs_dir; persist_certs_dir="$(_vgw_certs_dir)"
@@ -1259,7 +1259,7 @@ _vgw_detect_show_plan() {
     esac
 
     if [[ "$csrc" == "certwarden"* && "$CSRC_EFFECTIVE" == "reshala" ]]; then
-        echo -e "  ${C}║${E}  SSL:        ${G}certwarden -> Let's Encrypt (DotAss)${E} ${W}(не совпадает домен!)${E}"
+        echo -e "  ${C}║${E}  SSL:        ${G}certwarden -> Let's Encrypt (HAST)${E} ${W}(не совпадает домен!)${E}"
     else
         echo -e "  ${C}║${E}  SSL:        ${G}${CSRC_EFFECTIVE}${E}"
     fi
@@ -1487,7 +1487,7 @@ _vgw_check_our_certs_exist() {
     if [[ ! -f "$cert_file" || ! -s "$cert_file" || ! -f "$key_file" || ! -s "$key_file" ]]; then
         # Пробуем найти существующие валидные сертификаты в других местах перед тем как создавать self-signed
         local found_valid="0"
-        for p_dir in "/etc/letsencrypt/live/${domain}" "/etc/reshala-bedolaga/certs/${domain}" "${certs_dir}/../letsencrypt/live/${domain}"; do
+        for p_dir in "/etc/letsencrypt/live/${domain}" "/etc/hast-bedolaga/certs/${domain}" "${certs_dir}/../letsencrypt/live/${domain}"; do
             if [[ -f "${p_dir}/fullchain.pem" && -f "${p_dir}/privkey.pem" ]]; then
                 if ! _vgw_is_cert_self_signed "${p_dir}/fullchain.pem"; then
                     info "Найден существующий валидный сертификат в ${p_dir}. Копирую..."
@@ -2685,7 +2685,7 @@ EOF
         if [[ -n "$cname" ]]; then
             echo -e "  ${R}${B}🐳 ОБЯЗАТЕЛЬНО: НАСТРОЙКА ТОМА (VOLUME) В DOCKER-COMPOSE ДЛЯ NGINX (${cname})${E}"
             echo -e "  Поскольку ваш Nginx работает в контейнере Docker, ему требуются SSL-сертификаты."
-            echo -e "  Чтобы применить автоматические сертификаты Bedolaga / DotAss:"
+            echo -e "  Чтобы применить автоматические сертификаты Bedolaga / HAST:"
             echo ""
             echo -e "  1. Откройте ваш ${B}docker-compose.yml${E} файл, где описан сервис Nginx (${cname}),"
             echo -e "     и добавьте в секцию ${B}volumes:${E} следующие строки монтирования:"
@@ -2722,7 +2722,7 @@ EOF
         echo -e "  Ему требуются SSL-сертификаты. Проверьте ваш статус монтирования:"
         echo ""
         if [[ "$docker_mount_notice" == "1" ]]; then
-            echo -e "  ${G}${B}👉 ИСПОЛЬЗОВАНИЕ АВТО-СЕРТИФИКАТОВ BEDOLAGA / DotAss${E}"
+            echo -e "  ${G}${B}👉 ИСПОЛЬЗОВАНИЕ АВТО-СЕРТИФИКАТОВ BEDOLAGA / HAST${E}"
             echo -e "     Для этого ${B}ОБЯЗАТЕЛЬНО${E} добавьте в секцию ${B}volumes:${E} вашего Nginx"
             echo -e "     в файле ${B}docker-compose.yml${E} (или аналогичном) следующие строки:"
             echo -e "  ${G}       - ${VOLUME_HOST:-$csrc_host}:/etc/nginx/certs:ro${E}"
@@ -2741,7 +2741,7 @@ EOF
             echo -e "     в ${B}docker-compose.yml${E} для Nginx ${G}НЕ ТРЕБУЕТСЯ!${E} Всё уже готово."
             echo -e "     (Конфиг Nginx ниже автоматически настроен на пути внутри контейнера)"
             echo ""
-            echo -e "  ${W}${B}👉 ЕСЛИ ВЫ ХОТИТЕ ПЕРЕЙТИ НА АВТО-СЕРТИФИКАТЫ BEDOLAGA / DotAss${E}"
+            echo -e "  ${W}${B}👉 ЕСЛИ ВЫ ХОТИТЕ ПЕРЕЙТИ НА АВТО-СЕРТИФИКАТЫ BEDOLAGA / HAST${E}"
             echo -e "     Если хотите, чтобы наш встроенный Let's Encrypt сам получал/продлевал SSL:"
             echo -e "     1. Добавьте в секцию ${B}volumes:${E} вашего Nginx в ${B}docker-compose.yml${E}:"
             echo -e "  ${W}          - $(_vgw_certs_dir):/etc/nginx/certs:ro${E}"
@@ -2967,10 +2967,10 @@ print(c.get('quick_setup',{}).get('origin_domain','cabinet.example.com'))" 2>/de
     local resolved_cert_path=""
     if [[ -f "/etc/letsencrypt/live/${public_domain}/fullchain.pem" ]]; then
         resolved_cert_path="/etc/letsencrypt/live/${public_domain}"
-    elif [[ -f "/etc/reshala-bedolaga/certs/${public_domain}/fullchain.pem" ]]; then
-        resolved_cert_path="/etc/reshala-bedolaga/certs/${public_domain}"
-    elif [[ -f "/etc/reshala-bedolaga/certs/fullchain.pem" ]]; then
-        resolved_cert_path="/etc/reshala-bedolaga/certs"
+    elif [[ -f "/etc/hast-bedolaga/certs/${public_domain}/fullchain.pem" ]]; then
+        resolved_cert_path="/etc/hast-bedolaga/certs/${public_domain}"
+    elif [[ -f "/etc/hast-bedolaga/certs/fullchain.pem" ]]; then
+        resolved_cert_path="/etc/hast-bedolaga/certs"
     elif [[ -f "$(_vgw_certs_dir)/fullchain.pem" ]]; then
         resolved_cert_path="$(_vgw_certs_dir)"
     fi

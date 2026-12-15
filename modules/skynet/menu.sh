@@ -303,8 +303,8 @@ _show_server_management_menu() {
         #   - Глобальный Белый Список → merge     (добавляем только новые IP, не удаляем локальные)
         #   - Сторонние сервисы       → merge     (добавляем только новые, не удаляем локальные)
         _skynet_push_context() {
-            local gwl_file="/etc/reshala/global-whitelist.txt"
-            local ext_file="/etc/reshala/ext_services/scripts.db"
+            local gwl_file="/etc/hast/global-whitelist.txt"
+            local ext_file="/etc/hast/ext_services/scripts.db"
             local gwl_b64="" ext_b64=""
 
             if [[ -f "$gwl_file" ]]; then
@@ -327,8 +327,8 @@ _show_server_management_menu() {
                 cat << 'REMOTE_SCRIPT'
 # ── 1. Глобальный Белый Список — MERGE (добавляем новые IP) ──────
 if [[ -n "$GWL_B64" ]]; then
-    mkdir -p /etc/reshala
-    gwl_file="/etc/reshala/global-whitelist.txt"
+    mkdir -p /etc/hast
+    gwl_file="/etc/hast/global-whitelist.txt"
     [[ ! -f "$gwl_file" ]] && touch "$gwl_file"
     
     tmp_gwl="/tmp/new_gwl.txt"
@@ -357,8 +357,8 @@ fi
 
 # ── 2. Сторонние сервисы — MERGE (добавляем новые, не трогаем локальные) ──
 if [[ -n "$EXT_B64" ]]; then
-    mkdir -p /etc/reshala/ext_services
-    local_db="/etc/reshala/ext_services/scripts.db"
+    mkdir -p /etc/hast/ext_services
+    local_db="/etc/hast/ext_services/scripts.db"
     [[ ! -f "$local_db" ]] && touch "$local_db"
     while IFS='|' read -r order name cmd; do
         # Пустые строки игнорируем
@@ -389,11 +389,11 @@ REMOTE_SCRIPT
         }
 
         printf "   📡 Проверка агента... "
-        local remote_ver_cmd='grep -Fxq "readonly PROJECT_NAME=\"DotAss\"" /opt/reshala/reshala.sh && grep "^readonly VERSION=" /opt/reshala/reshala.sh | cut -d\" -f2'
+        local remote_ver_cmd='grep -Fxq "readonly PROJECT_NAME=\"HAST\"" /opt/hast/hast.sh && grep "^readonly VERSION=" /opt/hast/hast.sh | cut -d\" -f2'
         local remote_ver; remote_ver=$(run_remote "$remote_ver_cmd" | tail -n1 | tr -d '\r')
 
         if [[ -z "$remote_ver" ]] || _skynet_is_local_newer "$VERSION" "$remote_ver"; then
-            warn "Требуется установка/обновление агента DotAss..."
+            warn "Требуется установка/обновление агента HAST..."
             local install_cmd='f=$(mktemp) || exit 1; wget -qO "$f" '"$INSTALLER_URL_RAW"' && RESHALA_NO_AUTOSTART=1 bash "$f"; rc=$?; rm -f "$f"; exit "$rc"'
             if ! run_remote "$install_cmd"; then err "Не удалось развернуть агента."; wait_for_enter; return; fi
             ok "Агент развёрнут."
@@ -413,7 +413,7 @@ REMOTE_SCRIPT
         local ssh_opts=(-t -F /dev/null -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i "$s_key" -p "$s_port")
         local remote_target="${s_user}@${s_ip}"
         # Исполняем команду через 'bash -l -c' и по абсолютному пути, чтобы гарантировать корректный $PATH
-        local remote_exec_command="bash -l -c 'SKYNET_MODE=1 /opt/reshala/reshala.sh'"
+        local remote_exec_command="bash -l -c 'SKYNET_MODE=1 /opt/hast/hast.sh'"
 
         if [[ "$s_user" == "root" ]]; then
             ssh "${ssh_opts[@]}" "$remote_target" "$remote_exec_command"
@@ -479,7 +479,7 @@ _show_server_security_menu() {
 
     # --- Вспомогательная функция для проброса GWL ---
     _sss_get_gwl_env() {
-        local gwl_file="/etc/reshala/global-whitelist.txt"
+        local gwl_file="/etc/hast/global-whitelist.txt"
         local env_str="TARGET_SSH_PORT=$s_port"
         if [[ -f "$gwl_file" ]]; then
             # Кодируем в base64 без переносов строк

@@ -1,32 +1,34 @@
-# DotAss
+# HAST · Host Audit & Security Toolkit
 
-[Русский](README.md) · **English** · `v0.007`
+**Scripts for auditing and hardening VPS hosts.**
 
-DotAss is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
+[Русский](README.md) · **English** · `v0.008`
+
+HAST is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
 
 ## Install or migrate
 
 Use a Debian or Ubuntu server with Bash, curl, tar, awk, GNU coreutils and flock (util-linux). Review the [installer](install.sh) before running it as root. The installer downloads the current main branch.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aaaaaaaantonio/DotAss/main/install.sh -o install.sh &&
+curl -fsSL https://raw.githubusercontent.com/aaaaaaaantonio/HAST/main/install.sh -o install.sh &&
 sudo bash install.sh
 ```
 
-If you already use DotAss v0.001 or Reshala, run the same command without uninstalling. Back up your server first. DotAss keeps the previous installation in /opt/.dotass.XXXXXXXX/previous and imports supported settings. Review custom plugins and configuration manually. [Migration and rollback guide in Russian](docs/dotass-migration.md).
+To migrate from DotAss or Reshala, run this installer once without uninstalling. The old updater requires the previous project name. Back up your server first. HAST keeps the previous installation in /opt/.hast.XXXXXXXX/previous and imports supported settings. Review custom plugins and configuration manually. [Migration and rollback guide in Russian](docs/hast-migration.md).
 
 ## Run
 
 ```bash
-dotass --version
-dotass
+hast --version
+hast
 ```
 
-The menu uses sudo when run by a regular user. Press **q** to quit. Press **U** at any time to check GitHub again. Installation requires confirmation. New installations only create the dotass command.
+The menu uses sudo when run by a regular user. Press **q** to quit. Press **U** at any time to check GitHub again. Installation requires confirmation. New installations only create the hast command.
 
-Press **?** for the command guide. The menu switches to two columns at 68 characters. Run `sudo env NO_COLOR=1 dotass` for monochrome output.
+Press **?** for the command guide. The menu switches to two columns at 68 characters. Run `sudo env NO_COLOR=1 hast` for monochrome output.
 
-Press **R** to refresh dashboard metrics. IP, country and provider are cached for five minutes and ping for 15 seconds. If the lookup fails, DotAss keeps the previous values and retries after 30 seconds.
+Press **R** to refresh dashboard metrics. IP, country and provider are cached for five minutes and ping for 15 seconds. If the lookup fails, HAST keeps the previous values and retries after 30 seconds.
 
 ## Security in v0.003
 
@@ -45,4 +47,4 @@ Run `bash tests/migration.sh` as a regular user from the repository root. Tests 
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-DotAss is an independent fork of [Reshala by DonMatteoVPN](https://github.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga).
+HAST is an independent fork of [Reshala by DonMatteoVPN](https://github.com/DonMatteoVPN/Reshala-Remnawave-Bedolaga).

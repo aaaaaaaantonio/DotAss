@@ -41,8 +41,8 @@ if grep -En 'StrictHostKeyChecking=no|ssh-keygen -R|echo .*sudo -S' modules/skyn
 echo 'PASS: private files, password purge consent, SSH host verification'
 
 source modules/skynet/executor.sh
-ssh(){ echo /tmp/dotass.AbC123456789; }
-[[ $(_skynet_tempfile key 22 user@host) == /tmp/dotass.AbC123456789 ]]
+ssh(){ echo /tmp/hast.AbC123456789; }
+[[ $(_skynet_tempfile key 22 user@host) == /tmp/hast.AbC123456789 ]]
 ssh(){ echo unexpected; }
 if _skynet_tempfile key 22 user@host; then exit 1; fi
 curl(){
@@ -50,11 +50,11 @@ curl(){
     printf '%s\n' 'touch "$HOME/ran"' > "$2"
 }
 ask_yes_no(){ return 1; }
-_dotass_review_script https://example.invalid/check >/dev/null
+_hast_review_script https://example.invalid/check >/dev/null
 test ! -e "$HOME/ran"
 ask_yes_no(){ return 0; }
-if _dotass_review_script http://example.invalid/check; then exit 1; fi
+if _hast_review_script http://example.invalid/check; then exit 1; fi
 test ! -e "$HOME/ran"
-_dotass_review_script https://example.invalid/check >/dev/null
+_hast_review_script https://example.invalid/check >/dev/null
 test -f "$HOME/ran"
 echo 'PASS: private SSH temp path, HTTPS and explicit approval'

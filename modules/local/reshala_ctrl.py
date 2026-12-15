@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # ============================================================ #
-# ==        DotAss eBPF TRAFFIC LIMITER CONTROLLER         == #
+# ==        HAST eBPF TRAFFIC LIMITER CONTROLLER         == #
 # ==              reshala_ctrl.py  v4.0 (Multi-Rule)        == #
 # ============================================================ #
 #
@@ -24,7 +24,7 @@ if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8')
 
 DEFAULT_PIN_DIR   = "/sys/fs/bpf/reshala/maps"
-DEFAULT_RULES_FILE = "/etc/reshala/traffic_limiter/rules.json"
+DEFAULT_RULES_FILE = "/etc/hast/traffic_limiter/rules.json"
 MAX_PORTS  = 32   # Must match shaper.bpf.c #define MAX_PORTS
 MAX_RULES  = 32   # Must match shaper.bpf.c #define MAX_RULES
 
@@ -574,7 +574,7 @@ def dump_stats(pin_dir, rule_filter=None, full=False, rules_file=DEFAULT_RULES_F
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="DotAss eBPF Traffic Limiter Controller v4.0 (Multi-Rule)")
+        description="HAST eBPF Traffic Limiter Controller v4.0 (Multi-Rule)")
     parser.add_argument("--pin-dir",    default=DEFAULT_PIN_DIR)
     parser.add_argument("--rules-file", default=DEFAULT_RULES_FILE)
 

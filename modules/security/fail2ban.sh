@@ -6,7 +6,7 @@
 # fail2ban.sh - Управление Fail2Ban
 #
 
-F2B_WHITELIST_FILE="/etc/reshala/fail2ban-whitelist.txt"
+F2B_WHITELIST_FILE="/etc/hast/fail2ban-whitelist.txt"
 
 _f2b_is_service_active() {
     # Check via systemctl first
@@ -670,7 +670,7 @@ PYEOF
 
 _f2b_whitelist_menu() {
     # 1. Проверяем синхронизацию с Глобальным Белым Списком
-    local global_file="/etc/reshala/global-whitelist.txt"
+    local global_file="/etc/hast/global-whitelist.txt"
     while true; do
         local is_synced=false
         if [[ -f "$global_file" ]]; then
@@ -1041,7 +1041,7 @@ _f2b_setup() {
             global_whitelist_add_ip "$current_ip" "Auto-added on F2B setup" 2>/dev/null || true
         else
             # Фоллбэк: локальный файл
-            run_cmd mkdir -p /etc/reshala
+            run_cmd mkdir -p /etc/hast
             run_cmd touch "$F2B_WHITELIST_FILE"
             if ! grep -q "$current_ip" "$F2B_WHITELIST_FILE"; then
                 echo "$current_ip # Auto-added on setup" | run_cmd tee -a "$F2B_WHITELIST_FILE" > /dev/null
@@ -1499,7 +1499,7 @@ _f2b_reinstall() {
     fi
 
     # 1. Бэкап текущей конфигурации
-    local backup_dir="/etc/reshala/backups/fail2ban"
+    local backup_dir="/etc/hast/backups/fail2ban"
     run_cmd mkdir -p "$backup_dir"
     local ts
     ts=$(date +%Y%m%d_%H%M%S)
@@ -1579,7 +1579,7 @@ _f2b_reinstall() {
         ok "Конфигурация восстановлена из бэкапа."
         # Восстанавливаем whitelist если был
         if [[ -f "${backup_dir}/fail2ban-whitelist.${ts}.bak" ]]; then
-            run_cmd mkdir -p /etc/reshala
+            run_cmd mkdir -p /etc/hast
             run_cmd cp "${backup_dir}/fail2ban-whitelist.${ts}.bak" "$F2B_WHITELIST_FILE"
         fi
         # Применяем ensure_logs и валидируем

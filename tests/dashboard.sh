@@ -7,13 +7,15 @@ trap 'rm -rf -- "$tmp"' EXIT
 if [[ -n ${1:-} ]]; then
     git archive "$1" | tar -x -C "$tmp"
 else
-    cp -R modules config reshala.sh "$tmp/"
+    cp -R modules config hast.sh "$tmp/"
 fi
 cd "$tmp"
 export HOME=$tmp XDG_CACHE_HOME=$tmp/cache TERM=xterm
-sed -i '/^main "\$@"/d' reshala.sh
+entry=hast.sh
+[[ -f $entry ]] || entry=reshala.sh
+sed -i '/^main "\$@"/d' "$entry"
 sed -i "s|/tmp/reshala_widgets_cache|$tmp/widgets|g" modules/ui/dashboard.sh
-source ./reshala.sh
+source "./$entry"
 clear(){ :; }
 curl(){
     echo request >> "$tmp/requests"
@@ -58,10 +60,10 @@ run_module ui/dashboard show > /dev/null || exit 1
 if run_module ui/dashboard missing_function >/dev/null; then exit 1; fi
 if run_module ui/missing show >/dev/null; then exit 1; fi
 printf 'echo demo\n' > sample.sh
-_dotass_refresh_widget sample.sh sample.cache
+_hast_refresh_widget sample.sh sample.cache
 grep -Fxq demo sample.cache
 printf 'exit 1\n' > sample.sh
-if _dotass_refresh_widget sample.sh sample.cache; then exit 1; fi
+if _hast_refresh_widget sample.sh sample.cache; then exit 1; fi
 grep -Fxq demo sample.cache
 # Simulate one explicit refresh and exit without changing the host.
 get_pending_migrations_count(){ echo check >> "$tmp/checks"; echo 0; }
@@ -73,11 +75,12 @@ echo 'PASS: cache, retry, widgets, menu refresh and exit'
 
 # Keyboard navigation, explicit monochrome mode, layout changes and remote mode.
 (
-    export NO_COLOR=1 COLUMNS=80
+    export NO_COLOR=1 COLUMNS=80 LINES=30
     source modules/core/common.sh
     HOSTNAME=demo-node
     run_module ui/dashboard show > wide || exit 1
     render_menu_items main >> wide
+    grep -Fq "Host Audit & Security Toolkit" wide
     grep -q '\[0\].*\[6\]' wide
     if grep -qE '%%|\x1b' wide || grep -q $'\e' wide; then exit 1; fi
     COLUMNS=40
@@ -104,8 +107,8 @@ echo 'PASS: layout, help, uppercase Q, monochrome and Skynet'
     curl(){
         case "${!#}" in
             https://api.github.com/*) echo api >> "$tmp/api"; printf '%040d' 1 ;;
-            */0000000000000000000000000000000000000001/reshala.sh)
-                sed "s/$VERSION/$release/g" reshala.sh ;;
+            */0000000000000000000000000000000000000001/hast.sh)
+                sed "s/$VERSION/$release/g" hast.sh ;;
             *) return 28 ;;
         esac
     }
@@ -118,7 +121,7 @@ echo 'PASS: layout, help, uppercase Q, monochrome and Skynet'
     grep -Fq '[U]  Проверить обновления' current
     release=v9.999
     ( show_main_menu ) > newer <<< $'u\nn\nq'
-    grep -Fq '[U]  Обновить DotAss до v9.999' newer
+    grep -Fq '[U]  Обновить HAST до v9.999' newer
     [[ $(wc -l < "$tmp/api") == 2 ]]
     curl(){ return 28; }
     ( show_main_menu ) > failure <<< $'U\nq'

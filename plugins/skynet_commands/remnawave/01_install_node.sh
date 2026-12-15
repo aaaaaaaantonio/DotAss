@@ -349,7 +349,7 @@ main() {
     ensure_root
 
     if [[ -z "${SELFSTEAL_DOMAIN:-}" ]]; then
-        log_error "SELFSTEAL_DOMAIN не задан. Плагин должен вызываться только из DotAss/Skynet с нужным окружением."
+        log_error "SELFSTEAL_DOMAIN не задан. Плагин должен вызываться только из HAST/Skynet с нужным окружением."
         exit 1
     fi
     local node_port secret_key

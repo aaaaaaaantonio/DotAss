@@ -261,7 +261,7 @@ _import_ssh_key() {
     # Проверка валидности ключа перед сохранением
     if ! ssh-keygen -y -f "$tmp_file" >/dev/null 2>&1; then
         printf_error "Ошибка: вставлен невалидный приватный ключ или неверный формат."
-        printf_description "DotAss поддерживает форматы OpenSSH, RSA, ED25519."
+        printf_description "HAST поддерживает форматы OpenSSH, RSA, ED25519."
         rm -f "$tmp_file"
         sleep 3
         return

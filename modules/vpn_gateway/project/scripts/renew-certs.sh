@@ -101,7 +101,7 @@ else
 fi
 
 # Синхронизация с персистентным хранилищем бэкапа
-PERSIST_CERTS_DIR="/etc/reshala-bedolaga/certs/${EDGE_DOMAIN}"
+PERSIST_CERTS_DIR="/etc/hast-bedolaga/certs/${EDGE_DOMAIN}"
 if [[ -f "${CERTS_DIR}/fullchain.pem" && -f "${CERTS_DIR}/privkey.pem" ]]; then
   mkdir -p "${PERSIST_CERTS_DIR}" 2>/dev/null && \
     cp -f "${CERTS_DIR}/fullchain.pem" "${PERSIST_CERTS_DIR}/fullchain.pem" && \
@@ -119,7 +119,7 @@ if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "vpn-edge-nginx"; then
 fi
 
 # Релоад внешнего инжектированного nginx, если он настроен
-PERSIST_INJ="/etc/reshala-bedolaga/nginx_injection.env"
+PERSIST_INJ="/etc/hast-bedolaga/nginx_injection.env"
 if [[ -f "$PERSIST_INJ" ]]; then
   echo "[info] Обнаружено авто-внедрение внешнего Nginx. Выполняю перезапуск..."
   saved_type=$(grep '^NGINX_TYPE=' "$PERSIST_INJ" | cut -d= -f2-)

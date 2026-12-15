@@ -8,7 +8,7 @@
 
 BACKUP_DIR_SEC="${SCRIPT_DIR}/modules/security/backups"
 SYSCTL_CONF_FILE="/etc/sysctl.d/99-reshala-hardening.conf"
-F2B_WHITELIST_FILE="/etc/reshala/fail2ban-whitelist.txt"
+F2B_WHITELIST_FILE="/etc/hast/fail2ban-whitelist.txt"
 
 show_backup_menu() {
     run_cmd mkdir -p "$BACKUP_DIR_SEC"
@@ -67,14 +67,14 @@ _backup_create() {
         "/etc/fail2ban/jail.local"
         "$SYSCTL_CONF_FILE"
         "$F2B_WHITELIST_FILE"
-        "/etc/reshala/global-whitelist.txt"
-        "/etc/reshala/geoblock/countries.txt"
-        "${SCRIPT_DIR}/config/reshala.conf"
+        "/etc/hast/global-whitelist.txt"
+        "/etc/hast/geoblock/countries.txt"
+        "${SCRIPT_DIR}/config/hast.conf"
         "/root/.ssh/authorized_keys"
     )
     local dirs_to_backup=(
         "/etc/ufw"
-        "/etc/reshala"
+        "/etc/hast"
     )
 
     for file in "${files_to_backup[@]}"; do
@@ -186,7 +186,7 @@ _backup_restore() {
         run_cmd cp "$restore_source/jail.local" /etc/fail2ban/
     fi
     if [[ -f "$restore_source/fail2ban-whitelist.txt" ]]; then
-        run_cmd mkdir -p /etc/reshala
+        run_cmd mkdir -p /etc/hast
         run_cmd cp "$restore_source/fail2ban-whitelist.txt" "$F2B_WHITELIST_FILE"
     fi
     run_cmd systemctl restart fail2ban
@@ -200,9 +200,9 @@ _backup_restore() {
     fi
     
     # Reshala config
-    if [[ -f "$restore_source/reshala.conf" ]]; then
-        run_cmd cp "$restore_source/reshala.conf" "${SCRIPT_DIR}/config/"
-        ok "Главный конфиг reshala.conf восстановлен."
+    if [[ -f "$restore_source/hast.conf" ]]; then
+        run_cmd cp "$restore_source/hast.conf" "${SCRIPT_DIR}/config/"
+        ok "Главный конфиг hast.conf восстановлен."
     fi
 
     # SSH Keys

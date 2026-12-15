@@ -18,7 +18,7 @@
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
 
 # --- Конфигурация ---
-CLEANER_CONF="/etc/reshala/cleaner"
+CLEANER_CONF="/etc/hast/cleaner"
 LIMITS_FILE="${CLEANER_CONF}/limits.txt"
 [[ ! -d "$CLEANER_CONF" ]] && mkdir -p "$CLEANER_CONF"
 [[ ! -f "$LIMITS_FILE" ]] && echo "50M 3" > "$LIMITS_FILE"

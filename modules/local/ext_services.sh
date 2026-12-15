@@ -24,7 +24,7 @@
 #                  КОНФИГУРАЦИЯ И ХРАНИЛИЩЕ                    #
 # ============================================================ #
 
-_EXT_DB_DIR="/etc/reshala/ext_services"
+_EXT_DB_DIR="/etc/hast/ext_services"
 _EXT_DB_FILE="${_EXT_DB_DIR}/scripts.db"
 
 # Инициализирует директорию и файл БД при первом запуске
@@ -140,12 +140,12 @@ _ext_run_script() {
 
     # Match both the old database and freshly seeded entries.
     case "$cmd" in
-        "bash <(curl -Ls IP.Check.Place) -l en"|"review-script https://IP.Check.Place -l en") _dotass_review_script "https://IP.Check.Place" -l en; return ;;
-        "bash <(curl -L -s https://bench.openode.xyz/checker_inst.sh)"|"review-script https://bench.openode.xyz/checker_inst.sh") _dotass_review_script "https://bench.openode.xyz/checker_inst.sh"; return ;;
-        "curl -sL yabs.sh | bash -s -- -4"|"review-script https://yabs.sh -4") _dotass_review_script "https://yabs.sh" -4; return ;;
-        "bash <(wget -qO - https://github.com/vernette/ipregion/raw/master/ipregion.sh)"|"review-script https://github.com/vernette/ipregion/raw/master/ipregion.sh") _dotass_review_script "https://github.com/vernette/ipregion/raw/master/ipregion.sh"; return ;;
-        "bash <(wget -qO- https://ipregion.xyz)"|"review-script https://ipregion.xyz") _dotass_review_script "https://ipregion.xyz"; return ;;
-        "bash <(wget -qO- https://github.com/vernette/censorcheck/raw/master/censorcheck.sh) --mode dpi"|"review-script https://github.com/vernette/censorcheck/raw/master/censorcheck.sh --mode dpi") _dotass_review_script "https://github.com/vernette/censorcheck/raw/master/censorcheck.sh" --mode dpi; return ;;
+        "bash <(curl -Ls IP.Check.Place) -l en"|"review-script https://IP.Check.Place -l en") _hast_review_script "https://IP.Check.Place" -l en; return ;;
+        "bash <(curl -L -s https://bench.openode.xyz/checker_inst.sh)"|"review-script https://bench.openode.xyz/checker_inst.sh") _hast_review_script "https://bench.openode.xyz/checker_inst.sh"; return ;;
+        "curl -sL yabs.sh | bash -s -- -4"|"review-script https://yabs.sh -4") _hast_review_script "https://yabs.sh" -4; return ;;
+        "bash <(wget -qO - https://github.com/vernette/ipregion/raw/master/ipregion.sh)"|"review-script https://github.com/vernette/ipregion/raw/master/ipregion.sh") _hast_review_script "https://github.com/vernette/ipregion/raw/master/ipregion.sh"; return ;;
+        "bash <(wget -qO- https://ipregion.xyz)"|"review-script https://ipregion.xyz") _hast_review_script "https://ipregion.xyz"; return ;;
+        "bash <(wget -qO- https://github.com/vernette/censorcheck/raw/master/censorcheck.sh) --mode dpi"|"review-script https://github.com/vernette/censorcheck/raw/master/censorcheck.sh --mode dpi") _hast_review_script "https://github.com/vernette/censorcheck/raw/master/censorcheck.sh" --mode dpi; return ;;
     esac
     ask_yes_no "Выполнить пользовательскую команду от root?" n || return
     print_separator "=" 60

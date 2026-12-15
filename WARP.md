@@ -10,7 +10,7 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 - To run the tool directly from this checkout without installing globally, from the repo root on a Linux host:
 
 ```bash
-sudo bash reshala.sh
+sudo bash hast.sh
 ```
 
 - To exercise the bootstrap installer flow (downloads the latest code from GitHub based on `REPO_BRANCH` in `install.sh`, currently `dev`):
@@ -22,19 +22,19 @@ sudo bash install.sh
   This script downloads the selected branch archive to a temporary directory, unpacks it, and then runs:
 
 ```bash
-bash reshala.sh install
+bash hast.sh install
 ```
 
   from that temporary checkout.
 
 ### After installation on a test server
 
-The in-repo installer (`modules/core/deploy.sh`) installs the framework into `/opt/reshala` and writes a launcher to `/usr/local/bin/dotass` (see `INSTALL_PATH` in `config/reshala.conf`).
+The in-repo installer (`modules/core/deploy.sh`) installs the framework into `/opt/hast` and writes a launcher to `/usr/local/bin/hast` (see `INSTALL_PATH` in `config/hast.conf`).
 
 - Normal entrypoint after installation:
 
 ```bash
-sudo dotass
+sudo hast
 ```
 
 - Inside the TUI main menu:
@@ -52,9 +52,9 @@ These flows are the primary way to verify that installation, update, and uninsta
 
 ### Entry point and control flow
 
-- `reshala.sh` is the main entrypoint and orchestration layer.
+- `hast.sh` is the main entrypoint and orchestration layer.
   - Resolves `SCRIPT_DIR` robustly (handles symlinks) to locate config, modules, and plugins relative to the script location.
-  - Loads configuration from `config/reshala.conf` and shared utilities from `modules/common.sh`. Both are treated as fatal dependencies.
+  - Loads configuration from `config/hast.conf` and shared utilities from `modules/common.sh`. Both are treated as fatal dependencies.
   - Exposes a generic `run_module <module_name> <function> [args...]` helper that:
     - Sources `modules/<module_name>.sh` on demand.
     - Invokes the requested function with any remaining arguments.
@@ -70,10 +70,10 @@ These flows are the primary way to verify that installation, update, and uninsta
 
 ### Configuration layer
 
-- `config/reshala.conf` centralizes configuration and constants, many of them marked `readonly` and assumed global:
+- `config/hast.conf` centralizes configuration and constants, many of them marked `readonly` and assumed global:
   - Logging, paths and persistence:
     - `LOGFILE` – primary log file (used by `log`).
-    - `INSTALL_PATH` – symlink for the installed command (typically `/usr/local/bin/dotass`).
+    - `INSTALL_PATH` – symlink for the installed command (typically `/usr/local/bin/hast`).
     - `FLEET_DATABASE_FILE` – file backing Skynet’s fleet database in the user’s home directory.
   - Update configuration:
     - `REPO_OWNER`, `REPO_NAME`, `REPO_BRANCH` – define which GitHub repo/branch to pull updates from.
@@ -108,13 +108,13 @@ These flows are the primary way to verify that installation, update, and uninsta
   - `ask_yes_no`, `ask_non_empty`, `ask_number_in_range` implement unified "anti-fool" input validation for yes/no, required strings and numeric ranges.
   - `enable_graceful_ctrlc` / `disable_graceful_ctrlc` provide a standard way to trap `CTRL+C` in menus and return back instead of killing the whole script.
   - `ensure_package` installs missing CLI tools via `apt-get` or `yum` when possible.
-  - `set_config_var` / `get_config_var` provide a simple key/value store on top of `config/reshala.conf` and are used by higher‑level modules (e.g., widget management).
+  - `set_config_var` / `get_config_var` provide a simple key/value store on top of `config/hast.conf` and are used by higher‑level modules (e.g., widget management).
 
 Most other modules assume `SCRIPT_DIR`, `LOGFILE`, and these helpers are available; new modules should follow the same pattern (guard against direct execution and rely on `run_cmd`/`log` rather than calling `apt`, `sysctl`, etc. directly).
 
 ### Feature modules
 
-Each feature module lives under `modules/` and is intended to be sourced and invoked through `run_module` from `reshala.sh`.
+Each feature module lives under `modules/` and is intended to be sourced and invoked through `run_module` from `hast.sh`.
 
 #### Core Modules (`modules/core/`)
 - `modules/core/common.sh`: Shared utilities, colors, logging, and helper functions.
@@ -154,7 +154,7 @@ This repo is designed to be extended primarily through plugins rather than modif
     - `01_get_uptime.sh` – prints `uptime -p` on each server.
     - `02_update_system.sh` – runs `apt-get update && apt-get upgrade -y` on Debian‑based servers.
 
-When adding new behavior, prefer creating a new module under `modules/` (invoked via `run_module`) or a new plugin script under the appropriate `plugins/` subdirectory, and wire any persistent config through `config/reshala.conf` using the existing helpers.
+When adding new behavior, prefer creating a new module under `modules/` (invoked via `run_module`) or a new plugin script under the appropriate `plugins/` subdirectory, and wire any persistent config through `config/hast.conf` using the existing helpers.
 
 ## Agent journal (recent changes & context)
 
@@ -263,8 +263,8 @@ source "$SCRIPT_DIR/modules/core/dependencies.sh"
 - **Стандартизация системы отладки:**
   - **Проблема:** Отладочные сообщения были разбросаны по коду в виде `echo` и `set -x`, что мешало чистому выводу и усложняло отладку.
   - **Решение:**
-    - Все отладочные `echo` в `reshala.sh` заменены на хелпер `debug_log`.
-    - В `modules/core/common.sh` функция `debug_log` теперь является стандартом для вывода отладочной информации. Она управляется параметром `DEBUG_MODE` в `config/reshala.conf`.
+    - Все отладочные `echo` в `hast.sh` заменены на хелпер `debug_log`.
+    - В `modules/core/common.sh` функция `debug_log` теперь является стандартом для вывода отладочной информации. Она управляется параметром `DEBUG_MODE` в `config/hast.conf`.
     - В `WARP.md` добавлено правило, обязывающее использовать `debug_log` для всей отладочной информации.
 
 - **Реализация меню безопасности Skynet:**
@@ -295,7 +295,7 @@ source "$SCRIPT_DIR/modules/core/dependencies.sh"
 - **Внедрение управляемого режима отладки:**
   - **Проблема:** Отладочный вывод был жестко закодирован с помощью `echo`, что неудобно для включения/выключения.
   - **Решение:**
-    - В `config/reshala.conf` добавлена новая переменная `DEBUG_MODE="off"`.
+    - В `config/hast.conf` добавлена новая переменная `DEBUG_MODE="off"`.
     - В `modules/core/common.sh` создана новая функция `debug_log()`, которая выводит сообщение в `stderr` только если `DEBUG_MODE` установлен в `on`.
     - Все временные отладочные `echo` были заменены на вызовы `debug_log`. Теперь отладку можно включать и выключать централизованно.
 
@@ -338,7 +338,7 @@ source "$SCRIPT_DIR/modules/core/dependencies.sh"
 
 - **Полный рефакторинг:**
   - **`menu_generator.sh`:** Модуль был полностью переписан с нуля. Код стал чище и подробно прокомментирован.
-  - **Все модули:** Абсолютно все модули, содержащие меню (`reshala.sh`, `skynet`, `diagnostics`, `local_care`, `security` и все их дочерние модули, `telegram`, и т.д.), были переведены на новый формат манифестов.
+  - **Все модули:** Абсолютно все модули, содержащие меню (`hast.sh`, `skynet`, `diagnostics`, `local_care`, `security` и все их дочерние модули, `telegram`, и т.д.), были переведены на новый формат манифестов.
 
 **Статус:** Система меню проекта полностью перестроена. Она стала значительно быстрее, проще в отладке и расширении. Управление иерархией меню (перенос пунктов, изменение порядка) теперь выполняется редактированием одной строки в манифесте модуля.
 
@@ -405,7 +405,7 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
 ### High-level purpose of the project
 
 - "Решала" is a Bash-based TUI framework for managing single Linux servers and fleets of servers (Skynet):
-  - Entry point: `reshala.sh`.
+  - Entry point: `hast.sh`.
   - Targets Debian/Ubuntu servers, assumes root privileges.
   - Combines: system dashboard, maintenance tasks, Docker management, Remnawave panel/node detection, and Skynet remote control.
 
@@ -415,7 +415,7 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
 
 - Dashboard core (`modules/dashboard.sh`):
   - Uses a TTL-based cache for heavy system metrics, with base TTL `DASHBOARD_CACHE_TTL` (default ~25s) and separate widget TTL `DASHBOARD_WIDGET_CACHE_TTL` (default ~60s).
-  - Introduced a dedicated widget cache directory `WIDGET_CACHE_DIR=$HOME/.cache/dotass/widgets` with its own TTL; old cache files are refreshed in the background.
+  - Introduced a dedicated widget cache directory `WIDGET_CACHE_DIR=$HOME/.cache/hast/widgets` with its own TTL; old cache files are refreshed in the background.
   - Added `DASHBOARD_LOAD_PROFILE` (`normal` / `light` / `ultra_light`):
     - The profile multiplies both TTLs (x1/x2/x4) so on LIGHT/ULTRA the dashboard recomputes data much less often.
   - Widget cache behaviour:
@@ -443,14 +443,14 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
   - Uses the shared `menu_header` helper (see below) to render a consistent header.
   - Adds explanations at the top of the menu about what the widget manager does.
   - Helper `_clear_widget_cache`:
-    - Implements safe cache cleanup: `rm -f -- "$DOTASS_WIDGET_CACHE"/*.cache` wrapped with messaging.
+    - Implements safe cache cleanup: `rm -f -- "$HAST_WIDGET_CACHE"/*.cache` wrapped with messaging.
   - Key `[c]` in the widget menu:
     - "🧹 Очистить кеш виджетов (обновить данные дашборда)".
     - Clears widget cache and informs the user that the dashboard will rebuild data on the next draw.
 
 **Status:**
 - Widget rendering, caching, alignment and load profiles are stable and non-blocking.
-- If you see stale/malformed widget data, first check `$HOME/.cache/dotass/widgets` and the corresponding `.sh` in `plugins/dashboard_widgets`.
+- If you see stale/malformed widget data, first check `$HOME/.cache/hast/widgets` and the corresponding `.sh` in `plugins/dashboard_widgets`.
 
 ### Recent work on Docker diagnostics module
 
@@ -532,7 +532,7 @@ This section is a running log for AI agents (e.g., WARP assistants) so they imme
   - All current widgets are intentionally lightweight, but adding more (e.g., top processes, firewall status, SSH bruteforce detector) should continue to respect the widget cache pattern and avoid heavy synchronous work.
 
 If you are an AI agent picking up work on this repo, start by reading:
-- `reshala.sh` (entrypoint + main menu routing).
+- `hast.sh` (entrypoint + main menu routing).
 - `modules/common.sh` (colors, helpers, menu_header, logging).
 - `modules/dashboard.sh` + `plugins/dashboard_widgets/*` (current widget implementation).
 - `modules/diagnostics.sh` (especially Docker sections) and `modules/local_care.sh` (maintenance flows).
@@ -550,7 +550,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
 
 ### 2025-11-25 – Plan: Remnawave panel/node modules and certificate strategy
 
-- **Goal:** integrate Remnawave panel and nodes into DotAss as first-class modules, using Skynet for remote node installs and keeping full compatibility with the existing Remnawave installer logic.
+- **Goal:** integrate Remnawave panel and nodes into HAST as first-class modules, using Skynet for remote node installs and keeping full compatibility with the existing Remnawave installer logic.
 - **Modules to create:**
   - `modules/remnawave_panel_node.sh` – installs panel + node on the current server (port of donor `installation()` / `install_remnawave()`): asks for panel/subscription/selfsteal domains, prepares `/opt/remnawave` (`.env`, `docker-compose.yml`, `nginx.conf`), generates/attaches certificates, registers superadmin, creates config profile + node + host via HTTP API, updates squads, starts docker and sets up a masking site.
   - `modules/remnawave_panel.sh` – installs only the panel on the current server (port of `installation_panel()`), including API-driven config profile/node/host bootstrap without a local node container.
@@ -564,7 +564,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
   - The donor script already supports two methods via certbot:
     - **Cloudflare API (DNS-01, wildcard)**.
     - **ACME HTTP-01 (один домен, без wildcard)**.
-  - In the new DotAss modules, при установке **ноды** (локально или через Skynet) пользователь будет явно выбирать:
+  - In the new HAST modules, при установке **ноды** (локально или через Skynet) пользователь будет явно выбирать:
     - `[1]` «Нода будет использовать wildcard-сертификат панели (Cloudflare API)» – допустимо **только если** панель действительно настроена на Cloudflare API / wildcard.
     - `[2]` «Сгенерировать отдельный сертификат на этой ноде (ACME HTTP-01 или свой Cloudflare)`. 
   - Для варианта `[1]` (Cloudflare/wildcard):
@@ -701,7 +701,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
     - `modules/skynet/executor.sh`: Remote command execution.
 
 - **Core Updates:**
-  - `reshala.sh` updated to import `modules/core/common.sh` and use new module paths in `run_module` calls.
+  - `hast.sh` updated to import `modules/core/common.sh` and use new module paths in `run_module` calls.
   - All `run_module` calls in `dashboard.sh` and `diagnostics.sh` updated to point to `core/state_scanner`.
 
 ### 2025-12-17 – Centralized Dependency Management
@@ -714,7 +714,7 @@ Then consult this Agent journal to understand the latest UX and behavior decisio
   - `ensure_dependencies <list...>`: Bulk check for multiple dependencies.
 - **Integration:**
   - Sourced automatically in `modules/core/common.sh`, making it available to all core modules.
-  - `reshala.sh` now exports `SCRIPT_DIR` so child processes (like widgets) can source `common.sh`.
+  - `hast.sh` now exports `SCRIPT_DIR` so child processes (like widgets) can source `common.sh`.
 - **Usage in Widgets:**
   - Widgets can now source `common.sh` and call `ensure_dependencies "curl" "jq"` to guarantee their environment is ready.
   - Example applied to `plugins/dashboard_widgets/01_crypto_price.sh`.
@@ -815,24 +815,24 @@ These are core conventions and contracts for «Решала». When you change o
 ### 1. Entry point, layout and config
 
 - **Entry point:**
-  - `reshala.sh` is the only supported entrypoint.
+  - `hast.sh` is the only supported entrypoint.
   - It must continue to support:
-    - `sudo dotass` – normal interactive run.
-    - `bash reshala.sh install` – local install mode used by `install.sh`.
+    - `sudo hast` – normal interactive run.
+    - `bash hast.sh install` – local install mode used by `install.sh`.
 - **Script layout:**
   - `SCRIPT_DIR` is the root for all relative paths; do not hardcode absolute paths to repo files.
-  - Config lives in `config/reshala.conf`. New persistent knobs must go there and be accessed via `get_config_var` / `set_config_var`.
+  - Config lives in `config/hast.conf`. New persistent knobs must go there and be accessed via `get_config_var` / `set_config_var`.
   - Shared logic lives in `modules/common.sh`. New cross-cutting helpers go here, not ad‑hoc in random modules.
 - **Install location and symlink:**
-  - `INSTALL_PATH` is defined in `config/reshala.conf` (default `/usr/local/bin/dotass`).
-  - On install/update, `/opt/reshala` is the canonical home of the code; do **not** change this without also updating `install.sh`, `self_update.sh` and docs.
+  - `INSTALL_PATH` is defined in `config/hast.conf` (default `/usr/local/bin/hast`).
+  - On install/update, `/opt/hast` is the canonical home of the code; do **not** change this without also updating `install.sh`, `self_update.sh` and docs.
 
 ### 2. Privileges, OS support and external commands
 
 - **Target OS:**
   - Only Linux, primarily Debian/Ubuntu. Do not silently add logic that breaks on these distros.
 - **Root requirement:**
-  - `reshala.sh::main` enforces `EUID == 0`. Do not remove this check; most modules assume root.
+  - `hast.sh::main` enforces `EUID == 0`. Do not remove this check; most modules assume root.
 - **Command execution:**
   - Always use `run_cmd` for system-level actions (apt, sysctl, service management, file chmod/chown, etc.).
   - Do **not** call `sudo` directly inside modules – `run_cmd` encapsulates sudo vs root.
@@ -842,7 +842,7 @@ These are core conventions and contracts for «Решала». When you change o
 ### 3. Logging and error reporting
 
 - **Logging contract:**
-  - `LOGFILE` is defined in `config/reshala.conf`. Do not hardcode another main log path.
+  - `LOGFILE` is defined in `config/hast.conf`. Do not hardcode another main log path.
   - Use `log ...` for anything that should end up in the central log (installs, updates, errors, Skynet ops, speedtests, etc.).
 - **User-facing messages:**
   - Use `info`, `ok`, `warn`, `err` (wrappers over `printf_info`/`printf_ok`/`printf_warning`/`printf_error`) for messages to the user.
@@ -850,7 +850,7 @@ These are core conventions and contracts for «Решала». When you change o
 - **Debug messages (NEW STANDARD):**
   - All debug output **MUST** use the `debug_log "..."` helper from `modules/core/common.sh`.
   - Do **not** use `echo` or `set -x` for debugging.
-  - The output of `debug_log` is controlled by the `DEBUG_MODE="on"` flag in `config/reshala.conf` and is written to `stderr`.
+  - The output of `debug_log` is controlled by the `DEBUG_MODE="on"` flag in `config/hast.conf` and is written to `stderr`.
 
 ### 4. Menu and UX style
 
@@ -890,7 +890,7 @@ These are core conventions and contracts for «Решала». When you change o
   - Must be **non-interactive**: no `read`, no infinite loops, no `sleep` in the hot path.
   - Output format: one or more lines of the form `Label : Value`. The dashboard will split on the first `:` and align columns.
   - Heavy network or disk work should be done quickly or behind the widget cache:
-    - Respect that `modules/dashboard.sh` will cache your output in `$HOME/.cache/dotass/widgets/<widget>.cache` and may call you from a background job.
+    - Respect that `modules/dashboard.sh` will cache your output in `$HOME/.cache/hast/widgets/<widget>.cache` and may call you from a background job.
   - If your widget calls external APIs, handle timeouts and failures gracefully and output a human-readable error instead of crashing.
 - **Skynet plugins (`plugins/skynet_commands/*.sh`):
   - Are executed remotely on many hosts. They must:
@@ -911,13 +911,13 @@ These are core conventions and contracts for «Решала». When you change o
   - Internal Skynet plugins used for Remnawave node install are marked with `# SKYNET_HIDDEN: true` and are not shown in the `[c]` commands menu.
   - These plugins are invoked programmatically from Remnawave modules and receive a **narrow set** of env-vars: `SELFSTEAL_DOMAIN`, `NODE_PORT`, `NODE_SECRET_KEY`, `CERT_MODE` (all strictly for panel/node interaction).
 - **Remote agent:**
-  - Skynet relies on being able to deploy and run the same `reshala.sh` on remote servers via `SCRIPT_URL_RAW`.
+  - Skynet relies on being able to deploy and run the same `hast.sh` on remote servers via `SCRIPT_URL_RAW`.
   - If you change the install/update protocol, update both local and remote sides (the bootstrap `install.sh`, `self_update.sh`, and the Skynet deployment logic) in sync.
 
 ### 7. Self-update and versioning
 
 - **Version string:**
-  - `readonly VERSION="vX.YZZ"` in `reshala.sh` is parsed by `self_update::check_for_updates` using a simple `grep 'readonly VERSION=' ... | cut -d'"' -f2`.
+  - `readonly VERSION="vX.YZZ"` in `hast.sh` is parsed by `self_update::check_for_updates` using a simple `grep 'readonly VERSION=' ... | cut -d'"' -f2`.
   - Do not change this pattern (no extra quotes, no comments on the same line, etc.).
 - **Update flow:**
   - `check_for_updates` sets `UPDATE_AVAILABLE` and `LATEST_VERSION` and is called once before `show_main_menu`.
@@ -926,7 +926,7 @@ These are core conventions and contracts for «Решала». When you change o
 - **Uninstall:**
   - `uninstall_script` must remove:
     - the symlink at `INSTALL_PATH`,
-    - `/opt/reshala`,
+    - `/opt/hast`,
     - `LOGFILE` and `FLEET_DATABASE_FILE` (if set),
     - the `alias reshala='sudo reshala'` line from `/root/.bashrc`.
 
@@ -951,11 +951,11 @@ These are core conventions and contracts for «Решала». When you change o
 When adding new functionality:
 
 1. Decide **where** it belongs:
-   - Core orchestration? → `reshala.sh` + `modules/common.sh`.
+   - Core orchestration? → `hast.sh` + `modules/common.sh`.
    - A new big feature? → new `modules/<feature>.sh` + `run_module` entry from the main menu.
    - A per-server action for Skynet? → `plugins/skynet_commands/NN_name.sh`.
    - A dashboard metric? → new `plugins/dashboard_widgets/NN_name.sh`.
-2. Wire any persistent settings through `config/reshala.conf` via `set_config_var`/`get_config_var`.
+2. Wire any persistent settings through `config/hast.conf` via `set_config_var`/`get_config_var`.
 3. Use `menu_header` and `info/ok/warn/err` for all new menus and messages.
 4. Update this WARP Agent journal if you change UX, data formats, or cross-cutting behaviours (widgets, Skynet, self-update, etc.).
 
@@ -1013,7 +1013,7 @@ EOF
 - **Process:**
   - I began by studying `WARP.md` to understand the project's high-level architecture, development history, and core standards.
   - I then performed a deep dive into the source code, focusing on:
-    - **Core Logic:** `reshala.sh` (entrypoint), `config/reshala.conf` (configuration), and `modules/core/common.sh` (shared utilities).
+    - **Core Logic:** `hast.sh` (entrypoint), `config/hast.conf` (configuration), and `modules/core/common.sh` (shared utilities).
     - **Modularity:** The module loading mechanism (`run_module`) and the metadata-driven menu generation (`docs/GUIDE_MODULES.md`).
     - **UI/Dashboard:** The non-blocking, cache-heavy implementation of `modules/ui/dashboard.sh`.
     - **Plugin Architecture:** The implementation of both dashboard widgets (`plugins/dashboard_widgets/`) and Skynet commands (`plugins/skynet_commands/`).

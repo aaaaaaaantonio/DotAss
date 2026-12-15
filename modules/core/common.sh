@@ -18,7 +18,7 @@ C_RESET='\033[0m'; C_RED='\033[0;31m'; C_GREEN='\033[0;32m';
 C_YELLOW='\033[1;33m'; C_CYAN='\033[0;36m'; C_BLUE='\033[0;94m'; C_BOLD='\033[1m';
 C_GRAY='\033[0;90m'; C_WHITE='\033[1;37m'; C_MAGENTA='\033[0;35m';
 
-# DotAss terminal palette. Keep escape sequences compatible with echo -e.
+# HAST terminal palette. Keep escape sequences compatible with echo -e.
 if [[ -n ${NO_COLOR:-} || ${TERM:-} == dumb || ! -t 1 ]]; then
     C_RESET= C_RED= C_GREEN= C_YELLOW= C_CYAN= C_BLUE= C_BOLD= C_GRAY= C_WHITE= C_MAGENTA=
 elif [[ ${TERM:-} == *256color* || ${COLORTERM:-} == truecolor ]]; then
@@ -45,7 +45,7 @@ _ui_rule() {
 
 menu_header() {
     _ui_resize
-    printf '  %b◆ DotAss%b  /  %b%b%b\n' "$C_CYAN" "$C_RESET" "${3:-$C_WHITE}" "$1" "$C_RESET"
+    printf '  %b◆ HAST%b  /  %b%b%b\n' "$C_CYAN" "$C_RESET" "${3:-$C_WHITE}" "$1" "$C_RESET"
     _ui_rule
 }
 
@@ -406,7 +406,7 @@ validate_port() {
 # ============================================================ #
 # API Глобального Белого Списка (Global Whitelist)
 #
-# Файл: /etc/reshala/global-whitelist.txt
+# Файл: /etc/hast/global-whitelist.txt
 # Менеджер: modules/security/whitelist_manager.sh
 #
 # Доступные функции (после source whitelist_manager.sh):
@@ -505,7 +505,7 @@ ensure_package() {
 set_config_var() {
     local key="$1"
     local value="$2"
-    local config_file="${SCRIPT_DIR}/config/reshala.conf"
+    local config_file="${SCRIPT_DIR}/config/hast.conf"
     if grep -q "^${key}=" "$config_file" 2>/dev/null; then
         sed -i "s|^${key}=.*|${key}=\"${value}\"|" "$config_file"
     else
@@ -515,7 +515,7 @@ set_config_var() {
 
 get_config_var() {
     local key="$1"
-    local config_file="${SCRIPT_DIR}/config/reshala.conf"
+    local config_file="${SCRIPT_DIR}/config/hast.conf"
     if [ -f "$config_file" ]; then
         grep "^${key}=" "$config_file" 2>/dev/null | cut -d'=' -f2- | sed 's/"//g'
     fi
@@ -555,7 +555,7 @@ view_docker_logs() {
     return 0
 }
 
-_dotass_review_script() (
+_hast_review_script() (
     local url="$1" tmp
     shift
     [[ "$url" == https://* ]] || return 1

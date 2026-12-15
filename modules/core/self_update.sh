@@ -3,21 +3,31 @@
 # ==       МОДУЛЬ УСТАНОВКИ, ОБНОВЛЕНИЯ И УДАЛЕНИЯ          == #
 # ============================================================ #
 #
-# Управляет жизненным циклом самого "DotAss".
+# Управляет жизненным циклом самого "HAST".
 #
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1 # Защита от прямого запуска
 
 uninstall_script() {
-    warn "Удалить DotAss, журнал и базу серверов Skynet?"
-    if ! ask_yes_no "(y/n): " "n"; then info "Отмена удаления. DotAss остаётся."; return; fi
-    info "Начинаю самоликвидацию (удаляю бинарь, каталог /opt/reshala, лог и базу флота)..."
-    local old=/usr/local/bin/reshala
-    if [[ $(readlink "$old") == /opt/reshala/reshala.sh ]] ||
-       grep -Fq '/opt/reshala/reshala.sh' "$old" 2>/dev/null; then
-        run_cmd rm -f "$old"
+    warn "Удалить HAST, журнал и базу серверов Skynet?"
+    if ! ask_yes_no "(y/n): " "n"; then info "Отмена удаления. HAST остаётся."; return; fi
+    info "Начинаю самоликвидацию (удаляю бинарь, каталог /opt/hast, лог и базу флота)..."
+    local old
+    if [[ $(readlink /opt/reshala) == /opt/hast ]]; then
+        for old in /usr/local/bin/{reshala,dotass}; do
+            if [[ $(readlink "$old") == /opt/reshala/reshala.sh ]] ||
+               grep -Fxq 'exec /opt/reshala/reshala.sh "$@"' "$old" 2>/dev/null; then
+                run_cmd rm -f "$old"
+            fi
+        done
+        run_cmd unlink /opt/reshala
     fi
+    for old in hast.conf updater.conf; do
+        if [[ $(readlink "/etc/hast/$old") == "/opt/hast/config/$old" ]]; then
+            run_cmd unlink "/etc/hast/$old"
+        fi
+    done
     run_cmd rm -f "$INSTALL_PATH"
-    run_cmd rm -rf "/opt/reshala"
+    run_cmd rm -rf "/opt/hast"
     # Сносим лог и базу флота, если есть
     if [ -n "${LOGFILE:-}" ]; then run_cmd rm -f "$LOGFILE" 2>/dev/null || true; fi
     if [ -n "${FLEET_DATABASE_FILE:-}" ]; then run_cmd rm -f "$FLEET_DATABASE_FILE" 2>/dev/null || true; fi
@@ -51,11 +61,11 @@ _self_update_is_remote_newer() {
     return 1
 }
 
-_dotass_remote_version() {
+_hast_remote_version() {
     curl -fsSL --proto '=https' --connect-timeout 5 --max-time 12 "$1" 2>/dev/null |
         awk -F'"' '/^readonly PROJECT_NAME=/ { project=$2 }
                     /^readonly VERSION=/ { version=$2 }
-                    END { if (project=="DotAss") print version }'
+                    END { if (project=="HAST") print version }'
 }
 
 check_for_updates() {
@@ -64,7 +74,7 @@ check_for_updates() {
     UPDATE_ERROR="Не удалось проверить версию на GitHub."
     # Only startup uses the inexpensive branch lookup. Manual checks go straight to the commit.
     if [[ ${1:-auto} != manual ]]; then
-        remote_ver=$(_dotass_remote_version "$SCRIPT_URL_RAW?cb=$(date +%s)") || return 1
+        remote_ver=$(_hast_remote_version "$SCRIPT_URL_RAW?cb=$(date +%s)") || return 1
         [[ $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]] || return 1
         if ! _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
             UPDATE_ERROR=""
@@ -75,14 +85,14 @@ check_for_updates() {
     sha=$(curl -fsS --proto '=https' --connect-timeout 5 --max-time 12 \
         -H 'Accept: application/vnd.github.sha' "$api" 2>/dev/null) || return 1
     [[ $sha =~ ^[a-f0-9]{40}$ ]] || return 1
-    UPDATE_ERROR="Не удалось подтвердить версию DotAss на raw.githubusercontent.com."
-    remote_ver=$(_dotass_remote_version "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/reshala.sh") || return 1
+    UPDATE_ERROR="Не удалось подтвердить версию HAST на raw.githubusercontent.com."
+    remote_ver=$(_hast_remote_version "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/hast.sh") || return 1
     [[ $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]] || return 1
     UPDATE_ERROR=""
     if _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
         LATEST_SHA=$sha
         LATEST_VERSION=$remote_ver
-        LATEST_COMMIT_MESSAGE="DotAss $remote_ver · $sha"
+        LATEST_COMMIT_MESSAGE="HAST $remote_ver · $sha"
         UPDATE_AVAILABLE=1
         log "[ОБНОВЛЕНИЕ] Доступно: $VERSION -> $remote_ver ($sha)" || true
     fi
@@ -93,12 +103,12 @@ run_update() {
     if RESHALA_NO_AUTOSTART=1 bash "$SCRIPT_DIR/install.sh" "${LATEST_VERSION:?}" "${LATEST_SHA:?}"; then
         log "Скрипт успешно обновлён до версии ${LATEST_VERSION}."
         ok "Обновление завершено. Теперь у тебя версия ${LATEST_VERSION}."
-        info "Перезапускаю DotAss, чтобы все модули подхватили новую версию..."
+        info "Перезапускаю HAST, чтобы все модули подхватили новую версию..."
         sleep 2
         cd / || true
         exec "$INSTALL_PATH"
     else
-        err "Не удалось обновить DotAss."
+        err "Не удалось обновить HAST."
         return 1
     fi
 }

@@ -82,7 +82,7 @@ _parse_manifest_file() {
         if [[ -n "$action_prefix" ]]; then
             full_action="${action_prefix} ${func}"
         else
-            full_action="$func" # Для локальных функций в reshala.sh
+            full_action="$func" # Для локальных функций в hast.sh
         fi
 
         # Заполняем кэш-массивы
@@ -106,9 +106,9 @@ _scan_and_build_menu_cache() {
     (( _MENU_SYSTEM_SCANNED )) && return 0
     local file
 
-    # 1. Сканируем главный файл reshala.sh.
+    # 1. Сканируем главный файл hast.sh.
     # Действия из него будут вызываться напрямую, без префикса.
-    _parse_manifest_file "${SCRIPT_DIR}/reshala.sh" ""
+    _parse_manifest_file "${SCRIPT_DIR}/hast.sh" ""
 
     # 2. Сканируем все модули в папке /modules.
     while IFS= read -r -d "" file; do
@@ -134,7 +134,7 @@ _scan_and_build_menu_cache() {
 #
 # Отрисовывает меню для указанного родителя.
 #
-_dotass_navigation() {
+_hast_navigation() {
     local id key label col width limit line word part pad height
     local -a words
     local -A cells
@@ -218,7 +218,7 @@ render_menu_items() {
     local sorted_id
     mapfile -t sorted_items < <(printf '%s\n' "${items_to_render[@]}" | LC_ALL=C sort -t: -k1,1n -k2,2n)
     if [[ $parent_id == main && ${2:-} != help ]]; then
-        _dotass_navigation "${sorted_items[@]}"
+        _hast_navigation "${sorted_items[@]}"
         return
     fi
 

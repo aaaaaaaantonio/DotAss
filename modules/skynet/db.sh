@@ -37,7 +37,7 @@ _secure_fleet() {
     local db="$FLEET_DATABASE_FILE" tmp
     _private_file "$db" || return 1
     if ! awk -F'|' 'NF>6 || (NF==6 && length($6)) {exit 1}' "$db"; then
-        warn "В базе есть старые пароли. DotAss больше не использует их. Сначала сохрани нужные данные в менеджере паролей."
+        warn "В базе есть старые пароли. HAST больше не использует их. Сначала сохрани нужные данные в менеджере паролей."
         ask_yes_no "Удалить шестое поле с паролями? При отказе база останется без изменений." n || return 1
         tmp=$(mktemp "$db.XXXXXXXX") || return 1
         if ! awk -F'|' 'BEGIN{OFS="|"} NF>6{exit 1} NF==6{$6=""} {print}' "$db" > "$tmp" ||

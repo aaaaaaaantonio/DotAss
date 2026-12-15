@@ -31,7 +31,7 @@ _get_virt_type() {
     echo "$result" | tr -d '\n' | xargs # Ensure final output is single line
 }
 # One response for all three fields. Never render control characters from the network.
-_dotass_network_info() {
+_hast_network_info() {
     local json
     json=$(curl -4fsS --connect-timeout 2 --max-time 3 https://ipinfo.io/json 2>/dev/null) || return 1
     if command -v jq >/dev/null; then
@@ -181,7 +181,7 @@ _get_port_speed() {
 
 
 _get_traffic_limiter_status_string() {
-    local config_dir="/etc/reshala/traffic_limiter"
+    local config_dir="/etc/hast/traffic_limiter"
     if ! ls -A "${config_dir}"/*.conf >/dev/null 2>&1; then
         echo ""
         return
@@ -204,7 +204,7 @@ DASHBOARD_CACHE_TS=0
 DASHBOARD_NET_NEXT=0
 DASHBOARD_PING_NEXT=0
 
-_dotass_refresh_widget() (
+_hast_refresh_widget() (
     local widget="$1" cache="$2" temp
     exec 8>"$cache.lock" || exit 1
     flock -n 8 || exit 0
@@ -246,18 +246,18 @@ show() {
             LAST_VPN_CAPACITY) capacity_display=${value//\"/} ;;
             ENABLED_WIDGETS) enabled_widgets=${value//\"/} ;;
         esac
-    done < "$SCRIPT_DIR/config/reshala.conf"
+    done < "$SCRIPT_DIR/config/hast.conf"
     case "$profile" in
         light) factor=2 ;;
         ultra_light) factor=4 ;;
     esac
     local metrics_ttl=$(( ${DASHBOARD_CACHE_TTL:-25} * factor ))
     local widget_ttl=$(( ${DASHBOARD_WIDGET_CACHE_TTL:-60} * factor ))
-    local WIDGET_CACHE_DIR="${DOTASS_WIDGET_CACHE:-$HOME/.cache/dotass/widgets}"
+    local WIDGET_CACHE_DIR="${HAST_WIDGET_CACHE:-$HOME/.cache/hast/widgets}"
     local net_fd
     # Overlap the bounded network request with local CPU sampling.
     if (( SECONDS >= DASHBOARD_NET_NEXT )); then
-        exec {net_fd}< <(_dotass_network_info)
+        exec {net_fd}< <(_hast_network_info)
     fi
 
     # Обновляем картину мира Remnawave/бота перед отрисовкой панели
@@ -321,9 +321,15 @@ show() {
         accent=$C_YELLOW
     fi
     local host="${HOSTNAME:-localhost}"
-    printf '  %b◆ DotAss%b  %b%s%b  %b%s%b' "$C_CYAN$C_BOLD" "$C_RESET" "$C_GRAY" "$VERSION" "$C_RESET" "$accent" "$mode" "$C_RESET"
-    if (( UI_WIDTH < 68 )); then printf '\n '; fi
-    printf '  %b%s%b\n' "$C_WHITE" "${host:0:32}" "$C_RESET"
+    if (( UI_WIDTH >= 68 && ${LINES:-30} >= 28 )); then
+        printf '  %b╻ ╻┏━┓┏━┓╺┳╸%b   %bHAST %s%b\n' "$C_CYAN" "$C_RESET" "$C_WHITE" "$VERSION" "$C_RESET"
+        printf '  %b┣━┫┣━┫┗━┓ ┃ %b   Host Audit & Security Toolkit\n' "$C_CYAN" "$C_RESET"
+        printf '  %b╹ ╹╹ ╹┗━┛ ╹ %b   %b%s%b · %s\n' "$C_CYAN" "$C_RESET" "$accent" "$mode" "$C_RESET" "${host:0:28}"
+    else
+        printf '  %b◆ HAST%b  %b%s%b  %b%s%b' "$C_CYAN$C_BOLD" "$C_RESET" "$C_GRAY" "$VERSION" "$C_RESET" "$accent" "$mode" "$C_RESET"
+        if (( UI_WIDTH < 68 )); then printf '\n '; fi
+        printf '  %b%s%b\n' "$C_WHITE" "${host:0:32}" "$C_RESET"
+    fi
     _ui_rule
     local system="$os_ver · $kernel · $virt"
     local online="$uptime · пользователей: $users_online"
@@ -401,7 +407,7 @@ show() {
                         mtime=$(stat -c %Y "$cache_file" 2>/dev/null || echo 0)
                     fi
                     if (( now_ts - mtime >= widget_ttl )); then
-                        _dotass_refresh_widget "$widget_file" "$cache_file" </dev/null >/dev/null 2>&1 &
+                        _hast_refresh_widget "$widget_file" "$cache_file" </dev/null >/dev/null 2>&1 &
                     fi
 
                     # Разбираем вывод и накапливаем строки для дальнейшей отрисовки

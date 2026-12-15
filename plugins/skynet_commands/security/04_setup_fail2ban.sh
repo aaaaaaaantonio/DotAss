@@ -37,8 +37,8 @@ run() {
     if [[ -n "${GWL_B64:-}" ]]; then
         echo "$GWL_B64" | base64 -d > "$temp_gwl" 2>/dev/null || true
     fi
-    if [[ -f "/etc/reshala/global-whitelist.txt" ]]; then
-        cat "/etc/reshala/global-whitelist.txt" >> "$temp_gwl"
+    if [[ -f "/etc/hast/global-whitelist.txt" ]]; then
+        cat "/etc/hast/global-whitelist.txt" >> "$temp_gwl"
     fi
 
     if [[ -s "$temp_gwl" ]]; then

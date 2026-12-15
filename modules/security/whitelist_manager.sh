@@ -22,7 +22,7 @@
 [[ "${BASH_SOURCE[0]}" == "${0}" ]] && exit 1
 
 # --- Конфигурация ---
-GLOBAL_WHITELIST_DIR="/etc/reshala"
+GLOBAL_WHITELIST_DIR="/etc/hast"
 GLOBAL_WHITELIST_FILE="${GLOBAL_WHITELIST_DIR}/global-whitelist.txt"
 
 # ============================================================ #
@@ -308,7 +308,7 @@ _gwl_sync_fail2ban() {
     fi
 
     # Автоматически синхронизируем локальный файл Fail2Ban с глобальным белым списком
-    run_cmd cp -f "$GLOBAL_WHITELIST_FILE" "/etc/reshala/fail2ban-whitelist.txt" 2>/dev/null || true
+    run_cmd cp -f "$GLOBAL_WHITELIST_FILE" "/etc/hast/fail2ban-whitelist.txt" 2>/dev/null || true
 
     local ignoreip="127.0.0.1/8 ::1"
     for ip in "${ips[@]}"; do
@@ -359,7 +359,7 @@ PYEOF
 # Синхронизация с eBPF Шейпером
 _gwl_sync_shaper() {
     # Ищем конфиг шейпера
-    local shaper_config_dir="/etc/reshala/traffic_limiter"
+    local shaper_config_dir="/etc/hast/traffic_limiter"
     local shaper_whitelist="${shaper_config_dir}/global-whitelist.txt"
     local ctrl_py="${SCRIPT_DIR}/modules/local/reshala_ctrl.py"
     local pin_dir="/sys/fs/bpf/reshala/maps"
