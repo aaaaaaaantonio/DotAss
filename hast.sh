@@ -20,7 +20,8 @@ while [ -h "$SOURCE" ]; do
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
+SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )" || exit 1
+export SCRIPT_DIR
 
 # Гарантируем валидный CWD — после self-update старая директория может быть удалена,
 # что приводит к "chdir: error: getcwd: cannot access parent directories"
