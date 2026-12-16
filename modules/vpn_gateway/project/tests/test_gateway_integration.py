@@ -1,7 +1,7 @@
 import base64
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import AsyncClient, ASGITransport, Headers
 
 from app.main import create_app
 from app.config import load_config
@@ -41,7 +41,7 @@ async def test_buy_path_uses_runtime_selector(monkeypatch):
     async def fake_proxy(*args, **kwargs):
         class R:
             status_code = 200
-            headers = {"content-type": "application/json"}
+            headers = Headers({"content-type": "application/json"})
             content = b'{"ok":true}'
         return R()
 
@@ -73,7 +73,7 @@ async def test_payment_return_links_do_not_leak_origin_domain(monkeypatch):
     async def fake_proxy(*args, **kwargs):
         class R:
             status_code = 200
-            headers = {"content-type": "application/json"}
+            headers = Headers({"content-type": "application/json"})
             content = (
                 f'{{"payment_url":"https://{origin_domain}/pay",'
                 f'"return":"https%3A%2F%2F{origin_domain}%2Fbuy%2Fwl-lte"}}'
@@ -92,7 +92,7 @@ async def test_payment_return_links_do_not_leak_origin_domain(monkeypatch):
     monkeypatch.setattr("app.mirror_manager.MirrorManager.refresh", fake_refresh)
     monkeypatch.setattr("app.mirror_manager.MirrorManager.pick_first_alive", fake_pick)
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=f"https://{public_domain}") as client:
         resp = await client.get("/api/payment/create")
 
     assert resp.status_code == 200
@@ -113,13 +113,13 @@ async def test_payment_redirect_location_rewrites_origin_and_return_param(monkey
     async def fake_proxy(*args, **kwargs):
         class R:
             status_code = 302
-            headers = {
+            headers = Headers({
                 "content-type": "text/plain",
                 "location": (
                     f"https://{origin_domain}/pay"
                     f"?return=https%3A%2F%2F{origin_domain}%2Fbuy%2Fwl-lte"
                 ),
-            }
+            })
             content = b""
 
         return R()
@@ -135,7 +135,7 @@ async def test_payment_redirect_location_rewrites_origin_and_return_param(monkey
     monkeypatch.setattr("app.mirror_manager.MirrorManager.refresh", fake_refresh)
     monkeypatch.setattr("app.mirror_manager.MirrorManager.pick_first_alive", fake_pick)
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", follow_redirects=False) as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url=f"https://{public_domain}", follow_redirects=False) as client:
         resp = await client.get("/api/payment/redirect")
 
     assert resp.status_code == 302

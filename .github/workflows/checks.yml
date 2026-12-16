@@ -1,0 +1,34 @@
+name: HAST checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -r modules/vpn_gateway/project/requirements.txt
+      - name: Install ShellCheck 0.9.0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --allow-downgrades shellcheck=0.9.0-1
+      - name: Check ShellCheck version and scope
+        run: |
+          shellcheck --version | grep -Fx 'version: 0.9.0'
+          bash tests/check-shellcheck
+      - name: Run test suite
+        run: |
+          git rev-parse --verify refs/tags/v0.007
+          git rev-parse --verify refs/tags/v0.008
+          bash tests/check-all

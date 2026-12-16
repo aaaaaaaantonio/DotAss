@@ -81,7 +81,9 @@ ensure_dependency() {
 # Проверка списка зависимостей
 # Использование: ensure_dependencies "curl" "jq" "wget"
 ensure_dependencies() {
+    local dep failed=0
     for dep in "$@"; do
-        ensure_dependency "$dep"
+        ensure_dependency "$dep" || failed=1
     done
+    return "$failed"
 }

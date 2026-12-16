@@ -1,0 +1,19 @@
+#!/bin/bash
+# Run from a full clone. Never load a server's gateway.yml into pytest.
+set -euo pipefail
+(( EUID != 0 )) || { echo 'Запусти без sudo.' >&2; exit 1; }
+cd "$(dirname "$0")/.."
+find modules plugins tests -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+for f in hast.sh install.sh tests/check-all; do bash -n "$f"; done
+for f in tests/*.sh; do
+    echo "Checking $f"
+    bash "$f"
+done
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cd modules/vpn_gateway/project
+cp -R app tests pytest.ini "$tmp/"
+mkdir "$tmp/config"
+sed 's/your-offer/wl-lte/g' config/gateway.example.yml > "$tmp/config/gateway.yml"
+cd "$tmp"
+python3 -B -m pytest -q -p no:cacheprovider
