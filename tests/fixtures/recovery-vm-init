@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+[[ $$ == 1 && -d /old/modules/core && -d /new/modules/core ]] || exit 2
+export PATH=/bin:/usr/local/bin
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+trap 'rc=$?; echo "GUEST_EXIT=$rc"; poweroff -f' EXIT
+uname -a
+bash /old/modules/core/deploy.sh v0.008
+sed -i 's/^DEBUG_MODE=.*/DEBUG_MODE="on"/' /opt/hast/config/hast.conf
+cp /opt/hast/config/hast.conf /original.conf
+cp /usr/local/bin/hast /original.launcher
+echo node > /root/.reshala_fleet
+echo state > /etc/hast/state
+mv() {
+    local src=${@: -2:1} dst=${!#}
+    command mv "$@" || return
+    if [[ $cut_point == old && $src == /opt/hast && $dst == /opt/.hast.*/previous ]] ||
+       [[ $cut_point == new && $src == /opt/.hast.*/new && $dst == /opt/hast ]]; then
+        printf '%s\n' "$cut_point" > /cut
+        kill -KILL "$BASHPID"
+    fi
+}
+export -f mv
+for cut_point in old new; do
+    export cut_point
+    status=0
+    bash /new/modules/core/deploy.sh v0.009 || status=$?
+    [[ $status == 137 && $(cat /cut) == "$cut_point" ]]
+    snapshots=(/opt/.hast.*/previous)
+    [[ ${#snapshots[@]} == 1 && -d ${snapshots[0]} ]]
+    previous=${snapshots[0]}
+    if [[ $cut_point == old ]]; then
+        [[ ! -e /opt/hast ]]
+    else
+        [[ $(hast --version) == 'HAST v0.009' ]]
+        command mv -T /opt/hast /opt/failed-new
+    fi
+    command mv -T "$previous" /opt/hast
+    cp -p "${previous%/*}/launcher" /usr/local/bin/hast
+    [[ $(hast --version) == 'HAST v0.008' ]]
+    cmp /original.conf /etc/hast/hast.conf
+    cmp /original.launcher /usr/local/bin/hast
+    [[ $(stat -Lc %a /etc/hast/hast.conf) == 600 ]]
+    [[ $(readlink /etc/hast/hast.conf) == /opt/hast/config/hast.conf ]]
+    grep -Fxq node /root/.reshala_fleet
+    grep -Fxq state /etc/hast/state
+    echo "PASS: SIGKILL after $cut_point rename, manual recovery"
+done
