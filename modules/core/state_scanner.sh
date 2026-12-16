@@ -251,6 +251,8 @@ scan_remnawave_state() {
         SERVER_TYPE="Панель"
         PANEL_NODE_PATH=$(run_cmd docker inspect --format='{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$panel_container" 2>/dev/null)
         local raw_p_ver; raw_p_ver=$(_state_get_panel_version_from_logs)
+        # Read by ui/dashboard.sh.
+        # shellcheck disable=SC2034
         PANEL_VERSION=$(_state_clean_version "$raw_p_ver")
 
     elif [ $is_subpage -eq 1 ] && [ $is_node -eq 1 ]; then
@@ -267,21 +269,31 @@ scan_remnawave_state() {
         PANEL_NODE_PATH=$(run_cmd docker inspect --format='{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$subpage_container" 2>/dev/null)
         local raw_sub_ver
         raw_sub_ver=$(run_cmd docker logs "$subpage_container" 2>/dev/null | grep -oE 'Remnawave Subscription Page v[0-9.]*' | tail -n 1 | sed 's/Remnawave Subscription Page v//')
+        # Read by ui/dashboard.sh.
+        # shellcheck disable=SC2034
         SUBPAGE_VERSION=$(_state_clean_version "${raw_sub_ver:-latest}")
 
     elif [ $is_node -eq 1 ]; then
         SERVER_TYPE="Нода"
+        # Read by local/diagnostics.sh.
+        # shellcheck disable=SC2034
         PANEL_NODE_PATH=$(run_cmd docker inspect --format='{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$node_container" 2>/dev/null)
         local raw_n_ver; raw_n_ver=$(_state_get_node_version_from_logs "$node_container")
+        # Read by ui/dashboard.sh.
+        # shellcheck disable=SC2034
         NODE_VERSION=$(_state_clean_version "$raw_n_ver")
 
     elif [ $has_foreign -eq 1 ]; then
         SERVER_TYPE="Сервак не целка"
     else
+        # Read by local/diagnostics.sh.
+        # shellcheck disable=SC2034
         SERVER_TYPE="Чистый сервак"
     fi
 
     if echo "$container_names" | grep -q "^remnawave_bot$"; then
+        # Read by local/diagnostics.sh.
+        # shellcheck disable=SC2034
         BOT_DETECTED=1
         local bot_compose_path
         bot_compose_path=$(run_cmd docker inspect --format='{{index .Config.Labels "com.docker.compose.project.config_files"}}' "remnawave_bot" 2>/dev/null || true)
@@ -312,6 +324,8 @@ scan_remnawave_state() {
             nginx_version=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
             WEB_SERVER="Nginx $nginx_version (на хосте)"
         else
+            # Read by ui/dashboard.sh.
+            # shellcheck disable=SC2034
             WEB_SERVER=$(ss -tlpn 2>/dev/null | grep -E 'nginx|caddy|apache2|httpd' | head -n 1 | sed -n 's/.*users:(("\([^"]*\)".*))/\1/p')
         fi
     fi

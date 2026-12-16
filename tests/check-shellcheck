@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -eu
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+unset SHELLCHECK_OPTS
+exec shellcheck --norc -f gcc install.sh hast.sh modules/core/*.sh
