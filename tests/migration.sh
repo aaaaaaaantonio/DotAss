@@ -151,6 +151,33 @@ for rename_fault in save replace launcher; do
     test "$(stat -c %a "$conf")" = 600
 done
 unset -f mv
+# Simulate a partial write in the first staged copy, before any live rename.
+find opt -maxdepth 1 -name '.hast.*' -print | sort > before.staging
+cp() {
+    local target=${!#}
+    if [[ $target == "$root"/opt/.hast.*/new/ ]]; then
+        printf 'partial data\n' > "${target}partial-copy"
+        printf 'simulated ENOSPC during staging\n' >&2
+        return 1
+    fi
+    command cp "$@"
+}
+export -f cp
+if bash src/install.sh > staging-failure.log 2>&1; then
+    printf 'FAIL: expected staging copy failure\n' >&2
+    exit 1
+fi
+unset -f cp
+grep -Fxq 'simulated ENOSPC during staging' staging-failure.log
+find opt -maxdepth 1 -name '.hast.*' -print | sort > after.staging
+cmp before.staging after.staging
+[[ $(bin/hast --version) == "HAST $next" ]]
+cmp before.conf "$conf"
+cmp before.launcher bin/hast
+[[ $(readlink etc/hast/hast.conf) == "$(cat before.link)" ]]
+test "$(stat -c %a "$conf")" = 600
+grep -Fxq unchanged "$app/custom"
+echo 'PASS: simulated ENOSPC preserves the live installation and removes partial staging'
 (
     SCRIPT_DIR="$root/$app"
     source "$conf"
