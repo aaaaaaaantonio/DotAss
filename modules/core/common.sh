@@ -20,9 +20,10 @@ C_GRAY='\033[0;90m'; C_WHITE='\033[1;37m'; C_MAGENTA='\033[0;35m';
 
 # HAST terminal palette. Keep escape sequences compatible with echo -e.
 if [[ -n ${NO_COLOR:-} || ${TERM:-} == dumb || ! -t 1 ]]; then
+    C_RESET='' C_RED='' C_GREEN='' C_YELLOW='' C_CYAN='' C_BOLD='' C_GRAY='' C_WHITE=''
     # Read by local/scanner.sh.
     # shellcheck disable=SC2034
-    C_RESET='' C_RED='' C_GREEN='' C_YELLOW='' C_CYAN='' C_BLUE='' C_BOLD='' C_GRAY='' C_WHITE='' C_MAGENTA=''
+    C_BLUE='' C_MAGENTA=''
 elif [[ ${TERM:-} == *256color* || ${COLORTERM:-} == truecolor ]]; then
     C_CYAN='\033[38;5;80m'; C_GRAY='\033[38;5;246m'; C_WHITE='\033[1;39m'
     C_GREEN='\033[38;5;78m'; C_YELLOW='\033[38;5;221m'; C_RED='\033[38;5;203m'
