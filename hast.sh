@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      HAST v0.008                                     == #
+# ==      HAST v0.009                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -28,7 +28,7 @@ export SCRIPT_DIR
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="HAST"
-readonly VERSION="v0.008"
+readonly VERSION="v0.009"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
