@@ -126,8 +126,14 @@ show_traffic_limiter_menu() {
 
 _tl_ensure_ebpf_deps() {
     info "Проверка зависимостей для eBPF..."
-    # Добавляем bpftool в основной список
-    ensure_dependencies "clang" "llvm" "libbpf-dev" "python3" "bc" "kmod" "bpftool"
+    # Check commands by executable name. libbpf-dev provides headers.
+    if ! ensure_dependencies clang python3 bc || ! ensure_dependency modprobe kmod; then
+        err "Не удалось подготовить clang, python3, bc или modprobe."
+        return 1
+    fi
+    if ! dpkg -s libbpf-dev 2>/dev/null | grep -q '^Status: install ok installed$'; then
+        apt-get install -y libbpf-dev || return 1
+    fi
     
     # Дополнительная проверка на случай, если bpftool не в PATH или в linux-tools
     if ! which bpftool &>/dev/null; then
@@ -178,7 +184,7 @@ _tl_ensure_ebpf_deps() {
         apt-get update
         apt-get install -y "$kheaders" || apt-get install -y "$kheaders_meta" || true
     fi
-    sysctl -w kernel.unprivileged_bpf_disabled=0 &>/dev/null || true
+    which bpftool &>/dev/null || { err "Не найден bpftool."; return 1; }
 }
 
 _tl_compile_bpf() {
@@ -212,8 +218,11 @@ _tl_compile_bpf() {
 _tl_cleanup_old_system() {
     info "🧹 Очистка старых правил..."
     systemctl stop "${TL_SERVICE_NAME}" &>/dev/null || true
-    systemctl disable "${TL_SERVICE_NAME}" &>/dev/null || true
-    rm -f "${TL_SERVICE_PATH}" "${TL_OLD_APPLY_SCRIPT}"
+    if [[ ${1:-} != replacing ]]; then
+        systemctl disable "${TL_SERVICE_NAME}" &>/dev/null || true
+        rm -f "${TL_SERVICE_PATH}"
+    fi
+    rm -f "${TL_OLD_APPLY_SCRIPT}"
     systemctl daemon-reload
     # Очищаем tc на всех интерфейсах
     ip -o link show | awk -F': ' '{print $2}' | grep -v '^lo$' | while read -r iface; do
@@ -416,14 +425,9 @@ _tl_ensure_engine_ready() {
         
         sleep 2
         
-        # 2. Очистка старья
-        _tl_cleanup_old_system
-        
-        # 3. Подготовка и запуск
         _tl_ensure_ebpf_deps || return 1
         _tl_compile_bpf || return 1
-        
-        _tl_generate_ebpf_service_file > "${TL_SERVICE_PATH}"
+        _tl_replace_service || return 1
         systemctl daemon-reload
         systemctl enable --now "${TL_SERVICE_NAME}"
         
@@ -617,22 +621,19 @@ _tl_apply_limit_ebpf_wizard() {
         
         sleep 2
         
-        # Полная зачистка старого шейпера
-        _tl_cleanup_old_system
-        
         # Компиляция и подготовка
         _tl_compile_bpf || return
         mkdir -p "${TL_CONFIG_DIR}"
         
         # Сохранение конфига интерфейса
-        cat <<EOF > "${TL_CONFIG_DIR}/ebpf_config.conf"
+        cat <<EOF > "${TL_CONFIG_DIR}/ebpf_config.conf" || return 1
 IFACE="${iface}"
 EOF
         # Снимаем маскировку, если сервис был заблокирован системой
         systemctl unmask "${TL_SERVICE_NAME}" &>/dev/null || true
         
         # Генерация и установка сервиса
-        _tl_generate_ebpf_service_file > "${TL_SERVICE_PATH}"
+        _tl_replace_service || return 1
         
         systemctl daemon-reload
         systemctl enable "${TL_SERVICE_NAME}"
@@ -682,8 +683,23 @@ EOF
     fi
 }
 
+_tl_replace_service() {
+    local staged
+    staged=$(mktemp "${TL_SERVICE_PATH}.XXXXXXXX") || return 1
+    if ! _tl_generate_ebpf_service_file > "$staged" || ! chmod 644 "$staged"; then
+        rm -f -- "$staged"
+        return 1
+    fi
+    if ! mv -Tf -- "$staged" "$TL_SERVICE_PATH"; then
+        rm -f -- "$staged"
+        return 1
+    fi
+    _tl_cleanup_old_system replacing
+}
+
 _tl_generate_ebpf_service_file() {
-    source "${TL_CONFIG_DIR}/ebpf_config.conf"
+    source "${TL_CONFIG_DIR}/ebpf_config.conf" || return 1
+    [[ -n ${IFACE:-} ]] || return 1
     local PIN_PROGS="${TL_BPF_PIN_DIR}/progs"
     local PIN_MAPS="${TL_BPF_PIN_DIR}/maps"
 
@@ -722,7 +738,6 @@ _tl_generate_ebpf_service_file() {
     fi
 
     local tc_path;     tc_path=$(which tc 2>/dev/null || echo "/sbin/tc")
-    local sysctl_path; sysctl_path=$(which sysctl 2>/dev/null || echo "/sbin/sysctl")
     local rm_path;     rm_path=$(which rm 2>/dev/null || echo "/bin/rm")
     local mkdir_path;  mkdir_path=$(which mkdir 2>/dev/null || echo "/bin/mkdir")
     local python_path; python_path=$(which python3 2>/dev/null || echo "/usr/bin/python3")
@@ -739,7 +754,6 @@ Type=oneshot
 RemainAfterExit=yes
 
 # === ПОДГОТОВКА ===
-ExecStartPre=-${sysctl_path} -w kernel.unprivileged_bpf_disabled=0
 ExecStartPre=-${tc_path} qdisc del dev ${IFACE} root
 ExecStartPre=-${tc_path} qdisc del dev ${IFACE} clsact
 # Глубокая очистка для предотвращения "File exists"

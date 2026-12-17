@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================ #
-# ==      HAST v0.008                                     == #
+# ==      HAST v0.009                                     == #
 # ============================================================ #
 #
 # Точка входа. Этот скрипт — прораб. Он только отдаёт команды
@@ -20,14 +20,15 @@ while [ -h "$SOURCE" ]; do
   SOURCE="$(readlink "$SOURCE")"
   [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-export SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )"
+SCRIPT_DIR="$( cd -P "$( dirname "$SOURCE" )" && pwd )" || exit 1
+export SCRIPT_DIR
 
 # Гарантируем валидный CWD — после self-update старая директория может быть удалена,
 # что приводит к "chdir: error: getcwd: cannot access parent directories"
 cd "$SCRIPT_DIR" 2>/dev/null || cd / || true
 
 readonly PROJECT_NAME="HAST"
-readonly VERSION="v0.008"
+readonly VERSION="v0.009"
 if [[ ${1:-} == --version ]]; then
     echo "$PROJECT_NAME $VERSION"
     exit 0
@@ -39,6 +40,8 @@ fi
 
 # Загружаем конфигурацию
 if [ -f "${SCRIPT_DIR}/config/hast.conf" ]; then
+    # Outside the eight core audit inputs.
+    # shellcheck source=config/hast.conf disable=SC1091
     source "${SCRIPT_DIR}/config/hast.conf"
 else
     echo "[FATAL ERROR] Configuration file config/hast.conf not found."
@@ -55,6 +58,8 @@ fi
 
 # Загружаем систему миграций
 if [ -f "${SCRIPT_DIR}/modules/utils/migrations.sh" ]; then
+    # Outside the eight core audit inputs.
+    # shellcheck source=modules/utils/migrations.sh disable=SC1091
     source "${SCRIPT_DIR}/modules/utils/migrations.sh"
 fi
 
@@ -100,6 +105,8 @@ run_module() {
     # Only these two modules maintain per-session state. Other modules may
     # depend on fresh initialization or reuse function names.
     if [[ -z ${HAST_LOADED[$module_name]:-} ]]; then
+        # Menu selection determines the module at runtime.
+        # shellcheck disable=SC1090
         source "$module_path" || { printf_error "Ошибка загрузки: $module_name"; return 1; }
         case "$module_name" in
             ui/dashboard|core/state_scanner) HAST_LOADED[$module_name]=1 ;;
@@ -176,9 +183,11 @@ show_main_menu() {
                     wait_for_enter
                     ;;
                 r|R)
-                    DASHBOARD_CACHE_TS=0
-                    DASHBOARD_NET_NEXT=0
-                    DASHBOARD_PING_NEXT=0
+                    # Read by ui/dashboard.sh.
+                    # shellcheck disable=SC2034
+                    DASHBOARD_CACHE_TS=0 DASHBOARD_NET_NEXT=0 DASHBOARD_PING_NEXT=0
+                    # Read by core/state_scanner.sh.
+                    # shellcheck disable=SC2034
                     REMNA_STATE_SCANNED=0
                     ;;
                 m|M)

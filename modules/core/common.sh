@@ -20,7 +20,10 @@ C_GRAY='\033[0;90m'; C_WHITE='\033[1;37m'; C_MAGENTA='\033[0;35m';
 
 # HAST terminal palette. Keep escape sequences compatible with echo -e.
 if [[ -n ${NO_COLOR:-} || ${TERM:-} == dumb || ! -t 1 ]]; then
-    C_RESET= C_RED= C_GREEN= C_YELLOW= C_CYAN= C_BLUE= C_BOLD= C_GRAY= C_WHITE= C_MAGENTA=
+    C_RESET='' C_RED='' C_GREEN='' C_YELLOW='' C_CYAN='' C_BOLD='' C_GRAY='' C_WHITE=''
+    # Read by local/scanner.sh.
+    # shellcheck disable=SC2034
+    C_BLUE='' C_MAGENTA=''
 elif [[ ${TERM:-} == *256color* || ${COLORTERM:-} == truecolor ]]; then
     C_CYAN='\033[38;5;80m'; C_GRAY='\033[38;5;246m'; C_WHITE='\033[1;39m'
     C_GREEN='\033[38;5;78m'; C_YELLOW='\033[38;5;221m'; C_RED='\033[38;5;203m'
@@ -160,15 +163,18 @@ run_cmd() {
 }
 
 # --- Обработка Ctrl+C (Trap Stack) ---
-declare -a TRAP_STACK
+# Сохраняем стек при повторном source, но не принимаем строку из окружения.
+if [[ $(declare -p TRAP_STACK 2>/dev/null) != 'declare -a '* ]]; then
+    unset TRAP_STACK
+    declare -a TRAP_STACK=()
+fi
 declare -g _LAST_CTRLC_SIGNALED=0 # Global flag to indicate Ctrl+C was pressed
 
 push_trap() {
-    local new_trap="$1"
     local current_trap
-    current_trap=$(trap -p INT | cut -d"'" -f2)
-    TRAP_STACK+=("${current_trap:-}")
-    trap "$new_trap" INT
+    current_trap=$(builtin trap -p INT)
+    TRAP_STACK+=("${current_trap:-trap - INT}")
+    trap -- "$1" INT
 }
 
 pop_trap() {
@@ -176,11 +182,8 @@ pop_trap() {
     if [ ${#TRAP_STACK[@]} -gt 0 ]; then
         prev_trap="${TRAP_STACK[-1]}"
         unset 'TRAP_STACK[-1]'
-        if [ -n "$prev_trap" ]; then
-            trap "$prev_trap" INT
-        else
-            trap - INT
-        fi
+        # Only replay Bash's own quoted trap command or the literal reset above.
+        builtin eval "$prev_trap"
     else
         trap - INT
     fi
@@ -226,7 +229,7 @@ safe_read() {
         while read -r -t 0; do read -r || break; done
     fi
         
-    read -e -p "$prompt_full" result || return 130
+    read -r -e -p "$prompt_full" result || return 130
     
     # Очистка от кареточных символов Windows (\r, \n)
     result="${result//$'\r'/}"
@@ -236,7 +239,7 @@ safe_read() {
         result="$default"
     fi
     
-    echo "$result"
+    printf "%s\n" "$result"
     return 0
 }
 
@@ -267,7 +270,7 @@ ask_non_empty() {
     while true; do
         value=$(safe_read "$prompt" "$def") || return 130
         if [[ -n "$value" ]]; then
-            echo "$value"
+            printf "%s\n" "$value"
             return 0
         fi
         err "Поле не может быть пустым."
@@ -341,9 +344,9 @@ ask_password() {
     if [[ -t 0 ]]; then
         while read -r -t 0; do read -r || break; done
     fi
-    read -s -p "$prompt" password || return 130
+    IFS= read -r -s -p "$prompt" password || return 130
     echo >&2 # Перевод строки после ввода
-    echo "$password"
+    printf "%s\n" "$password"
     return 0
 }
 
@@ -375,8 +378,9 @@ validate_ip() {
     local ip="$1"
     # Проверка IPv4
     if [[ $ip =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
-        local IFS=.
-        local -a octets=($ip)
+        local octet
+        local -a octets
+        IFS=. read -r -a octets <<< "$ip"
         for octet in "${octets[@]}"; do
             [[ $octet =~ ^0[0-9]+ ]] && return 1 # Запрет ведущих нулей (01.02.03.04)
             if ((octet > 255)); then
@@ -437,6 +441,8 @@ validate_port() {
 global_whitelist_manager_load() {
     local manager_path="$SCRIPT_DIR/modules/security/whitelist_manager.sh"
     if [[ -f "$manager_path" ]]; then
+        # Outside the eight core audit inputs.
+        # shellcheck source=modules/security/whitelist_manager.sh disable=SC1091
         source "$manager_path"
         return 0
     fi

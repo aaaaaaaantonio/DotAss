@@ -79,8 +79,10 @@ for item in "$src"/*; do
 done
 conf=config/hast.conf
 cd "$stage"
-for f in hast.sh install.sh modules/core/{common,menu_generator,self_update,deploy}.sh "$conf"; do
-    [[ -s "$f" && ! -L "$f" ]] || { echo "Отсутствует $f" >&2; exit 1; }
+# Validate the startup and update paths before touching the live installation.
+for f in hast.sh install.sh modules/core/{common,dependencies,menu_generator,self_update,deploy,state_scanner}.sh \
+         modules/ui/{dashboard,widget_manager}.sh modules/utils/migrations.sh "$conf"; do
+    [[ -f "$f" && -s "$f" && ! -L "$f" ]] || { echo "Отсутствует или повреждён $f" >&2; exit 1; }
     bash -n "$f"
 done
 grep -Fxq 'readonly REPO_OWNER="aaaaaaaantonio"' "$conf"

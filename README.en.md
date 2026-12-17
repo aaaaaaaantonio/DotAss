@@ -2,7 +2,7 @@
 
 **Scripts for auditing and hardening VPS hosts.**
 
-[Русский](README.md) · **English** · `v0.008`
+[Русский](README.md) · **English** · `v0.009`
 
 HAST is an interactive terminal menu for administering Linux servers. Check CPU, RAM and disk usage, inspect logs, manage Remnawave nodes and run tasks on remote servers over SSH with Skynet.
 

@@ -48,6 +48,8 @@ _parse_manifest_file() {
     # Основная магия парсинга с помощью awk.
     # Конструкция 'while ... done < <(awk...)' используется, чтобы избежать
     # создания subshell, в котором терялись бы значения переменных.
+    # $0 is the input record in awk, so Bash must leave it literal.
+    # shellcheck disable=SC2016
     local awk_script='
     function trim(s) {
         sub(/^[[:space:]]+/, "", s);
@@ -114,7 +116,7 @@ _scan_and_build_menu_cache() {
     while IFS= read -r -d "" file; do
         # Вычисляем относительный путь для команды "run_module"
         # Например: /path/to/project/modules/skynet/menu.sh -> skynet/menu
-        local module_path_for_run_module="${file#${SCRIPT_DIR}/modules/}"
+        local module_path_for_run_module="${file#"$SCRIPT_DIR"/modules/}"
         module_path_for_run_module="${module_path_for_run_module%.sh}"
         
         # Вызываем парсер с префиксом для действия

@@ -38,7 +38,7 @@ uninstall_script() {
 
 # Нормализация версии: убираем префикс v/V
 _self_update_normalize_version() {
-    echo "$1" | sed 's/^[vV]//' 2>/dev/null
+    printf '%s\n' "${1#[vV]}"
 }
 
 # Возвращает 0 (успех), если remote > local в терминах sort -V
@@ -69,7 +69,7 @@ _hast_remote_version() {
 }
 
 check_for_updates() {
-    UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_COMMIT_MESSAGE=""; LATEST_SHA=""
+    UPDATE_AVAILABLE=0; LATEST_VERSION=""; LATEST_SHA=""
     local remote_ver sha api="https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/commits/$REPO_BRANCH"
     UPDATE_ERROR="Не удалось проверить версию на GitHub."
     # Only startup uses the inexpensive branch lookup. Manual checks go straight to the commit.
@@ -88,11 +88,14 @@ check_for_updates() {
     UPDATE_ERROR="Не удалось подтвердить версию HAST на raw.githubusercontent.com."
     remote_ver=$(_hast_remote_version "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/$sha/hast.sh") || return 1
     [[ $remote_ver =~ ^v[0-9]+[.][0-9]{3}$ ]] || return 1
+    # Read by hast.sh.
+    # shellcheck disable=SC2034
     UPDATE_ERROR=""
     if _self_update_is_remote_newer "$VERSION" "$remote_ver"; then
         LATEST_SHA=$sha
         LATEST_VERSION=$remote_ver
-        LATEST_COMMIT_MESSAGE="HAST $remote_ver · $sha"
+        # Read by hast.sh.
+        # shellcheck disable=SC2034
         UPDATE_AVAILABLE=1
         log "[ОБНОВЛЕНИЕ] Доступно: $VERSION -> $remote_ver ($sha)" || true
     fi

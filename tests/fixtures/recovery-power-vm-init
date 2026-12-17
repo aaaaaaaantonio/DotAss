@@ -1,0 +1,88 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/bin:/usr/local/bin
+[[ $$ == 1 && -d /old/modules/core && -d /new/modules/core ]] || exit 2
+trap 'rc=$?; echo "GUEST_EXIT=$rc"; poweroff -f' EXIT
+mount -t proc proc /proc
+mount -t devtmpfs devtmpfs /dev
+args=$(cat /proc/cmdline)
+case " $args " in
+    *' disk=ordered '*) mount -t ext4 -o data=ordered /dev/vda /disk ;;
+    *' disk=dirsync '*) mount -t ext4 -o data=ordered,dirsync /dev/vda /disk ;;
+    *) exit 2 ;;
+esac
+if [[ $args == *'phase=write'* ]]; then
+    mkdir /disk/{opt,etc,root,bin}
+fi
+for path in opt etc root; do
+    mount --bind "/disk/$path" "/$path"
+done
+mount --bind /disk/bin /usr/local/bin
+case " $args " in
+    *' point=old '*) point=old ;;
+    *' point=new '*) point=new ;;
+    *) exit 2 ;;
+esac
+if [[ $args == *'phase=write'* ]]; then
+    bash /old/modules/core/deploy.sh v0.008
+    sed -i 's/^DEBUG_MODE=.*/DEBUG_MODE="on"/' /opt/hast/config/hast.conf
+    cp /opt/hast/config/hast.conf /disk/original.conf
+    cp /usr/local/bin/hast /disk/original.launcher
+    echo node > /root/.reshala_fleet
+    echo state > /etc/hast/state
+    /bin/busybox sync
+    mv() {
+        local src=${@: -2:1} dst=${!#}
+        command mv "$@" || return
+        if [[ $point == old && $src == /opt/hast && $dst == /opt/.hast.*/previous ]] ||
+           [[ $point == new && $src == /opt/.hast.*/new && $dst == /opt/hast ]]; then
+            printf 'READY_FOR_POWER_CUT=%s\n' "$point"
+            kill -STOP "$BASHPID"
+        fi
+    }
+    export -f mv
+    export point
+    bash /new/modules/core/deploy.sh v0.009
+    exit 3
+fi
+[[ $args == *'phase=recover'* ]]
+snapshots=(/opt/.hast.*/previous)
+if [[ ${#snapshots[@]} == 1 && -d ${snapshots[0]} ]]; then
+    previous=${snapshots[0]}
+    if [[ $args == *'disk=dirsync'* ]]; then
+        if [[ $point == old ]]; then
+            [[ ! -e /opt/hast ]]
+        else
+            [[ -d /opt/hast ]]
+            if candidate_version=$(hast --version 2>/dev/null) && [[ $candidate_version == 'HAST v0.009' ]]; then
+                echo "CANDIDATE_BOOT=HAST v0.009"
+            else
+                echo "CANDIDATE_BOOT=failed"
+            fi
+        fi
+    fi
+    if [[ -e /opt/hast ]]; then
+        echo "DISK_STATE=active-and-previous"
+        command mv -T /opt/hast /opt/failed-new
+    else
+        echo "DISK_STATE=previous-only"
+    fi
+    command mv -T "$previous" /opt/hast
+    # The installer replaces the launcher after both tested boundaries.
+    # Keep the existing launcher if it matches the synced baseline.
+    if ! cmp -s /disk/original.launcher /usr/local/bin/hast; then
+        cmp /disk/original.launcher "${previous%/*}/launcher"
+        cp -p "${previous%/*}/launcher" /usr/local/bin/hast
+    fi
+else
+    [[ $args == *'disk=ordered'* ]]
+    echo "DISK_STATE=previous-not-persisted"
+fi
+[[ $(hast --version) == 'HAST v0.008' ]]
+cmp /disk/original.conf /etc/hast/hast.conf
+cmp /disk/original.launcher /usr/local/bin/hast
+[[ $(stat -Lc %a /etc/hast/hast.conf) == 600 ]]
+[[ $(readlink /etc/hast/hast.conf) == /opt/hast/config/hast.conf ]]
+grep -Fxq node /root/.reshala_fleet
+grep -Fxq state /etc/hast/state
+echo "PASS: reboot and recovery after $point rename"
